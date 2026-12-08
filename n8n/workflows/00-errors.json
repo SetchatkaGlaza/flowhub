@@ -1,0 +1,106 @@
+{
+  "name": "0. Ошибки схем → Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Если схема упала\nЭта схема назначена обработчиком ошибок для всех остальных: в «Тех. алерты» приходит название схемы, узел, текст ошибки и ссылка на запуск.",
+        "height": 200,
+        "width": 700,
+        "color": 5
+      },
+      "id": "c8b824b1-b8ad-5dd0-9af0-2ee97e91f97d",
+      "name": "Заметка",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9b3495d7-4f47-5a64-ad6b-114e594ab07e",
+      "name": "Ошибка в схеме",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_ALERTS_CHAT }}",
+        "text": "=⚠️ <b>Ошибка в схеме «{{ $json.workflow.name }}»</b>\nУзел: {{ $json.execution.lastNodeExecuted }}\n{{ ($json.execution.error.message || '').slice(0, 300).replace(/</g, '&lt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть запуск",
+                    "additionalFields": {
+                      "url": "={{ $json.execution.url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "581d2a18-a269-5db9-87b1-8d4aadef32e3",
+      "name": "Алерт об ошибке",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        360
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ошибка в схеме": {
+      "main": [
+        [
+          {
+            "node": "Алерт об ошибке",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "errors"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "мониторинг"
+    }
+  ]
+}

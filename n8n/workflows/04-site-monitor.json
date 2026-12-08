@@ -1,0 +1,382 @@
+{
+  "name": "4. Мониторинг сайта и SSL каждые 5 минут",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Мониторинг\nАдреса — в `MONITOR_URLS`, домены для SSL — в `MONITOR_SSL_HOSTS`. Алерт приходит только при смене состояния: упал → поднялся (с временем простоя), сертификат истекает меньше чем через 14 дней (раз в сутки). Срок SSL проверяет API на Python — в n8n такого узла нет.",
+        "height": 220,
+        "width": 1640,
+        "color": 5
+      },
+      "id": "028da250-3c85-5734-83ed-d03dd7cd8274",
+      "name": "Заметка",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "73db0499-af71-58fc-bfb8-5ef3602d056f",
+      "name": "Каждые 5 минут",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "monitor-now",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "f23434b8-4cf0-59f1-b6b8-85c4ecce2148",
+      "name": "Проверить сейчас",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        520
+      ],
+      "webhookId": "58888a5a-2da8-5373-84a6-2b359f09b65c"
+    },
+    {
+      "parameters": {},
+      "id": "c48e6df5-19fe-548f-acb8-c78fac7b1f84",
+      "name": "Старт",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        200,
+        430
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MONITOR_URLS: \"https://site.ru|Сайт,https://lk.site.ru|Кабинет\"\nreturn String($env.MONITOR_URLS || '').split(',').map(s => s.trim()).filter(Boolean).map(s => {\n  const [url, name] = s.split('|');\n  return { json: { url: url.trim(), name: (name || url).trim() } };\n});"
+      },
+      "id": "013aae02-ad81-5b2f-a4fc-aa4d549abd5a",
+      "name": "Сайты",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "b518cb70-8c82-5eab-9631-2134be681471",
+      "name": "Открыть сайт",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        330
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const site = $('Сайты').item.json;\nconst code = Number($json.statusCode || 0);\nreturn { json: { key: 'site:' + site.url, name: site.name, url: site.url, kind: 'site',\n  ok: code >= 200 && code < 400, detail: code ? `HTTP ${code}` : ($json.error?.message || 'нет ответа') } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "2acab177-0fa1-5811-ab2c-17a6e0a16883",
+      "name": "Статус сайта",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return String($env.MONITOR_SSL_HOSTS || '').split(',').map(s => s.trim()).filter(Boolean)\n  .map(host => ({ json: { host } }));"
+      },
+      "id": "64e11323-84fe-5f33-b92c-f7db22df6ee8",
+      "name": "Домены для SSL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        530
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FLOWHUB_API }}/api/tools/ssl",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "host",
+              "value": "={{ $json.host }}"
+            }
+          ]
+        }
+      },
+      "id": "9236eb84-99d0-50df-b595-9c9e53b1a450",
+      "name": "Срок SSL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        530
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Если сервис проверки сам недоступен — не поднимаем ложную тревогу про сертификат\nconst host = $('Домены для SSL').item.json.host;\nif ($json.error && $json.valid === undefined) {\n  return { json: { key: 'ssl:' + host, kind: 'skip', ok: true } };\n}\nconst ok = $json.valid && $json.days_left >= 14;\nreturn { json: { key: 'ssl:' + host, name: 'SSL ' + host, url: 'https://' + host, kind: 'ssl',\n  ok, days_left: $json.days_left, detail: $json.valid ? `осталось ${$json.days_left} дн.` : ($json.error || 'ошибка') } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "9fa97998-faa1-52a3-bd83-0e0e06c58bc6",
+      "name": "Статус SSL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        530
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f973900f-c595-5dd9-9f8a-08728031cf01",
+      "name": "Вместе",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1060,
+        430
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Помним прошлое состояние между запусками (static data хранится в базе n8n)\nconst state = $getWorkflowStaticData('global');\nconst now = DateTime.now().setZone('Europe/Moscow');\nconst alerts = [];\nfor (const { json: c } of $input.all()) {\n  const prev = state[c.key];\n  if (c.kind === 'site') {\n    if (!c.ok && (!prev || prev.ok)) {\n      alerts.push(`🔴 <b>Не открывается: ${c.name}</b>\\n${c.url}\\nОтвет: ${c.detail} · ${now.toFormat('HH:mm')}`);\n      state[c.key] = { ok: false, since: now.toISO() };\n    } else if (c.ok && prev && !prev.ok) {\n      const mins = Math.max(1, Math.round(now.diff(DateTime.fromISO(prev.since), 'minutes').minutes));\n      alerts.push(`🟢 <b>Снова работает: ${c.name}</b>\\n${c.url}\\nПростой: ${mins} мин`);\n      state[c.key] = { ok: true };\n    } else if (!prev) {\n      state[c.key] = { ok: c.ok, since: now.toISO() };\n    }\n  } else if (c.kind === 'ssl') {\n    const today = now.toISODate();\n    if (!c.ok && prev?.alerted !== today) {\n      alerts.push(`⚠️ <b>${c.name}</b>: ${c.detail}\\nПродлите сертификат, иначе браузеры покажут «небезопасный сайт».`);\n      state[c.key] = { ok: false, alerted: today };\n    } else if (c.ok) {\n      state[c.key] = { ok: true };\n    }\n  }\n}\nreturn alerts.map(text => ({ json: { text } }));"
+      },
+      "id": "c837ff27-54fc-5e87-ad19-2bc9f8c571ad",
+      "name": "Что изменилось?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        430
+      ],
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_ALERTS_CHAT }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "58400af8-382f-58da-919c-f7449c1dfbe5",
+      "name": "Алерт в Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1480,
+        430
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 5 минут": {
+      "main": [
+        [
+          {
+            "node": "Старт",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Проверить сейчас": {
+      "main": [
+        [
+          {
+            "node": "Старт",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Старт": {
+      "main": [
+        [
+          {
+            "node": "Сайты",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Домены для SSL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сайты": {
+      "main": [
+        [
+          {
+            "node": "Открыть сайт",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Открыть сайт": {
+      "main": [
+        [
+          {
+            "node": "Статус сайта",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Домены для SSL": {
+      "main": [
+        [
+          {
+            "node": "Срок SSL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Срок SSL": {
+      "main": [
+        [
+          {
+            "node": "Статус SSL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Статус сайта": {
+      "main": [
+        [
+          {
+            "node": "Вместе",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Статус SSL": {
+      "main": [
+        [
+          {
+            "node": "Вместе",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Вместе": {
+      "main": [
+        [
+          {
+            "node": "Что изменилось?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Что изменилось?": {
+      "main": [
+        [
+          {
+            "node": "Алерт в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "site-monitor"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "мониторинг"
+    }
+  ]
+}

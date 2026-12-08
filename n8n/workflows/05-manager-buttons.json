@@ -1,0 +1,396 @@
+{
+  "name": "5. Кнопки менеджера в Telegram → CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Кнопки под карточкой заявки\n«Беру в работу» назначает ответственного и переводит сделку в «В работе», «Отказ» и «Спам» закрывают её. Если сделку уже взял коллега — кнопка ответит «уже занята». Карточка в чате обновляется: видно, кто и когда взял заявку. Время реакции попадает в отчёт.",
+        "height": 200,
+        "width": 1900,
+        "color": 5
+      },
+      "id": "46f17cf7-ef0f-5294-b891-4302ece38176",
+      "name": "Заметка",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "8f4f9eac-0450-5a8f-93c1-632b60fcd45a",
+      "name": "Нажата кнопка",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        380
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      },
+      "webhookId": "7bcde53a-abe9-55ef-9e51-5979ddebe9c0"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cq = $json.callback_query;\nconst [action, id] = String(cq.data || '').split(':');\nreturn { json: {\n  action, deal_id: Number(id),\n  who: [cq.from.first_name, cq.from.last_name].filter(Boolean).join(' '),\n  who_short: cq.from.first_name,\n  callback_id: cq.id, chat_id: cq.message.chat.id, message_id: cq.message.message_id,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "010dbe6b-d248-53b9-a162-ca457c954fd6",
+      "name": "Что нажали",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FLOWHUB_API }}/api/deals/{{ $json.deal_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "9e681bf0-e3fd-5b8b-9e04-d9075c746b8b",
+      "name": "Сделка из CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        380
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1dfe4ab9-3c89-535a-a9a0-9708f5c9a1d2",
+              "leftValue": "={{ $('Что нажали').item.json.action }}",
+              "rightValue": "take",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "90d122d8-b08e-5dc1-b196-198ca51adb01",
+              "leftValue": "={{ $json.manager }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "1446ff58-422d-531e-a1c1-931ecf0083f7",
+              "leftValue": "={{ $json.manager }}",
+              "rightValue": "={{ $('Что нажали').item.json.who }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ea8a40fd-098f-5c33-9665-6ba779342ca2",
+      "name": "Уже взял коллега?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Что нажали').item.json.callback_id }}",
+        "additionalFields": {
+          "text": "=Сделку уже взял(а) {{ $json.manager }}",
+          "show_alert": false
+        }
+      },
+      "id": "c4be82fa-fa7c-5267-a447-5812660970ef",
+      "name": "Ответ: уже занята",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        220
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $('Что нажали').item.json;\nconst patch = {\n  take: { stage: 'call', manager: b.who, author: b.who_short },\n  lost: { stage: 'lost', note: `Отказ — отметил(а) ${b.who} в Telegram`, author: b.who_short },\n  spam: { stage: 'lost', note: `Спам — отметил(а) ${b.who} в Telegram`, author: b.who_short },\n}[b.action] ?? { note: 'Неизвестная кнопка: ' + b.action, author: b.who_short };\nreturn { json: patch };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "46472113-2ca8-5eb8-9663-27259a468a12",
+      "name": "Что поменять",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.FLOWHUB_API }}/api/deals/{{ $('Что нажали').item.json.deal_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "093a98fc-36fd-5c70-9ae4-42a33fcc8287",
+      "name": "Обновить сделку",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        460
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Карточка заявки для чата продаж (Telegram HTML)\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rub = n => String(n || 0).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' ') + ' ₽';\nconst pretty = p => /^\\+7\\d{10}$/.test(p) ? `+7 ${p.slice(2,5)} ${p.slice(5,8)}-${p.slice(8,10)}-${p.slice(10)}` : p;\nconst SRC = { tilda: 'Tilda', site: 'сайт', quiz: 'квиз', vk: 'ВКонтакте', order: 'заказ' };\nconst HEAD = { hot: '🔥 <b>Горячая заявка</b>', warm: '🙂 <b>Тёплая заявка</b>', cold: '❄️ <b>Холодная заявка</b>', spam: '🚫 <b>Спам</b>' };\n\nfunction card(d) {\n  const utm = [d.utm_source, d.utm_medium, d.utm_campaign].filter(Boolean).join(' / ');\n  return [\n    `${HEAD[d.temperature] || '📥 <b>Заявка</b>'} · ${d.score}/100`,\n    '',\n    `👤 <b>${esc(d.name)}</b>${d.phone ? ' · ' + pretty(d.phone) : ''}`,\n    (d.email || d.telegram) ? `✉️ ${esc([d.email, d.telegram].filter(Boolean).join(' · '))}` : null,\n    `🎓 ${esc(d.course || 'курс не выбран')}${d.amount ? ' · ' + rub(d.amount) : ''}`,\n    d.message ? `💬 «${esc(d.message)}»` : null,\n    '',\n    `🤖 <i>${esc(d.summary)}</i>`,\n    `👉 ${esc(d.next_step)}`,\n    '',\n    `Источник: ${SRC[d.source] || esc(d.source)}${utm ? ' · ' + esc(utm) : ''} · сделка №${d.id}`,\n  ].filter(l => l !== null).join('\\n');\n}\n\nconst b = $('Что нажали').item.json;\nconst time = DateTime.now().setZone('Europe/Moscow').toFormat('HH:mm');\nconst status = { take: `✅ <b>В работе</b> · ${esc(b.who)}, ${time}`, lost: `❌ <b>Отказ</b> · ${esc(b.who)}, ${time}`,\n  spam: `🚫 <b>Спам</b> · ${esc(b.who)}, ${time}` }[b.action] || '';\nconst toast = { take: `Сделка №${$json.id} ваша. Позвоните клиенту!`, lost: 'Сделка закрыта: отказ', spam: 'Отмечено как спам' }[b.action] || 'Готово';\nreturn { json: { text: card($json) + '\\n\\n' + status, toast, crm_url: `${$env.FLOWHUB_PUBLIC_URL}/crm/deals/${$json.id}` } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "93e0850e-6657-5ba1-9e66-9ff8f274c21e",
+      "name": "Новая карточка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $('Что нажали').item.json.callback_id }}",
+        "additionalFields": {
+          "text": "={{ $json.toast }}"
+        }
+      },
+      "id": "b7f31a55-d11f-54a9-a5bf-6d217f0b2994",
+      "name": "Всплывашка менеджеру",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        460
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "editMessageText",
+        "messageType": "message",
+        "chatId": "={{ $('Что нажали').item.json.chat_id }}",
+        "messageId": "={{ $('Что нажали').item.json.message_id }}",
+        "text": "={{ $('Новая карточка').item.json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть в CRM",
+                    "additionalFields": {
+                      "url": "={{ $('Новая карточка').item.json.crm_url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "0f263c73-f2af-5ab3-8f11-aae10b917682",
+      "name": "Обновить карточку в чате",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        460
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Нажата кнопка": {
+      "main": [
+        [
+          {
+            "node": "Что нажали",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Что нажали": {
+      "main": [
+        [
+          {
+            "node": "Сделка из CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сделка из CRM": {
+      "main": [
+        [
+          {
+            "node": "Уже взял коллега?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Уже взял коллега?": {
+      "main": [
+        [
+          {
+            "node": "Ответ: уже занята",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Что поменять",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Что поменять": {
+      "main": [
+        [
+          {
+            "node": "Обновить сделку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Обновить сделку": {
+      "main": [
+        [
+          {
+            "node": "Новая карточка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Новая карточка": {
+      "main": [
+        [
+          {
+            "node": "Всплывашка менеджеру",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Всплывашка менеджеру": {
+      "main": [
+        [
+          {
+            "node": "Обновить карточку в чате",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "manager-buttons"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "заявки"
+    }
+  ]
+}

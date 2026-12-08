@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Почта{% endblock %}
+{% block main %}
+<div class="top"><h1>Почта</h1><span class="muted">демо-SMTP: письма, которые отправил узел «Send Email» в n8n</span></div>
+<div style="display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px">
+  <div class="card" style="padding:6px">
+    {% for m in rows %}
+    <a href="?id={{ m.id }}" style="display:block;padding:10px;border-radius:9px;color:var(--tx);{{ 'background:#eef0ff' if cur and cur.id==m.id }}">
+      <b>{{ m.subject }}</b><br><small class="muted">{{ m.mail_to }} · {{ m.created_at|fmt_dt }}</small></a>
+    {% else %}<p class="muted" style="padding:12px">Писем пока нет. Оформите заказ на сайте школы и не оплачивайте его: через минуту придёт напоминание.</p>{% endfor %}
+  </div>
+  {% if cur %}
+  <div class="card">
+    <div style="font-size:18px;font-weight:800">{{ cur.subject }}</div>
+    <div class="muted" style="margin:4px 0 14px">От: {{ cur.mail_from }} · Кому: {{ cur.mail_to }} · {{ cur.created_at|fmt_dt }}</div>
+    {% if cur.html %}<iframe sandbox srcdoc="{{ cur.html }}" style="width:100%;height:560px;border:1px solid var(--line);border-radius:10px"></iframe>
+    {% else %}<pre style="white-space:pre-wrap;font:14px Manrope">{{ cur.text }}</pre>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

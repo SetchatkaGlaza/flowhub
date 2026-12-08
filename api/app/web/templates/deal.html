@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block main %}
+<div class="top">
+  <a href="/crm" class="btn">← Воронка</a>
+  <h1>{{ d.name or 'Без имени' }}</h1>
+  <span class="badge t-{{ d.temperature }}" style="font-size:13px">{{ TEMPERATURES.get(d.temperature) }} · {{ d.score }}/100</span>
+  <div class="sp"></div>
+  <form method="post" action="/crm/deals/{{ d.id }}/stage" style="display:flex;gap:8px">
+    <select name="stage">{% for k, v in STAGES %}<option value="{{ k }}" {{ 'selected' if d.stage==k }}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn p">Сменить этап</button>
+  </form>
+</div>
+<div class="grid2">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="ai">
+      <h3>🤖 AI-квалификация <span class="muted" style="font-weight:600;font-size:12px">{{ d.ai_model }}</span></h3>
+      <div style="font-size:15px;font-weight:600">{{ d.summary }}</div>
+      <div class="score"><i style="width:{{ d.score }}%;background:{{ {'hot':'var(--hot)','warm':'var(--warm)','cold':'var(--cold)'}.get(d.temperature,'#9ca3af') }}"></i></div>
+      <div><b>Следующий шаг:</b> {{ d.next_step }}</div>
+      {% if d.reasons %}<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">{% for r in d.reasons %}<span class="badge" style="background:#fff;border:1px solid #ddd6fe;color:#5b21b6">{{ r }}</span>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:14px">Сообщение из формы</h3>
+      <div style="font-size:15px">{{ d.message or '—' }}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:14px">История</h3>
+      <ul class="tl">
+      {% for e in d.events|reverse %}
+        <li><span class="d">{{ {'created':'📥','ai':'🤖','stage':'➡️','repeat':'↻','email':'✉️','order':'🛒','payment':'💳','tg':'✈️'}.get(e.kind,'•') }}</span>
+          <div>{{ e.text }}<br><small>{{ e.at|fmt_dt }} · {{ e.author }}</small></div></li>
+      {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <dl class="kv">
+        <dt>Сделка</dt><dd>№{{ d.id }} · {{ STAGE_TITLES[d.stage] }}</dd>
+        <dt>Курс</dt><dd>{{ d.course or '—' }}</dd>
+        <dt>Сумма</dt><dd>{{ d.amount|money }}</dd>
+        <dt>Телефон</dt><dd>{{ d.phone|phone or '—' }}</dd>
+        <dt>E-mail</dt><dd>{{ d.email or '—' }}</dd>
+        <dt>Telegram</dt><dd>{{ d.telegram or '—' }}</dd>
+        <dt>Ответственный</dt><dd>{{ d.manager or 'не назначен' }}</dd>
+        {% if d.taken_at %}<dt>Взяли в работу</dt>{% set tm = ((d.taken_at - d.created_at).total_seconds() / 60)|round|int %}<dd>{{ 'меньше чем за минуту' if tm < 1 else 'через ' ~ tm ~ ' мин' }}</dd>{% endif %}
+        <dt>Создана</dt><dd>{{ d.created_at|fmt_dt }}</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <dl class="kv">
+        <dt>Источник</dt><dd>{{ SOURCES.get(d.source, d.source) }}</dd>
+        <dt>Форма</dt><dd>{{ d.form or '—' }}</dd>
+        <dt>utm_source</dt><dd>{{ d.utm_source or '—' }}</dd>
+        <dt>utm_medium</dt><dd>{{ d.utm_medium or '—' }}</dd>
+        <dt>utm_campaign</dt><dd>{{ d.utm_campaign or '—' }}</dd>
+        {% if d.n8n_execution %}{% set wx = d.n8n_execution.split('/') %}<dt>Запуск n8n</dt><dd><a href="{{ settings().n8n_url }}/workflow/{{ wx[0] }}/executions/{{ wx[-1] }}" target="_blank">#{{ wx[-1] }} ↗</a></dd>{% endif %}
+      </dl>
+    </div>
+    {% if orders %}<div class="card"><h3 style="margin:0 0 8px;font-size:14px">Заказы</h3>
+      <table>{% for o in orders %}<tr><td>{{ o.number }}</td><td>{{ o.amount|money }}</td><td><span class="pill s-{{ o.status }}">{{ {'paid':'оплачен','pending':'ждёт оплату','cancelled':'отменён'}[o.status] }}</span></td></tr>{% endfor %}</table></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

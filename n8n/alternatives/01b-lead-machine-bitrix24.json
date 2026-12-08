@@ -1,0 +1,1127 @@
+{
+  "name": "1b. Заявки → Битрикс24 (вариант схемы 1)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Приём заявки\nВебхук принимает формы **Tilda**, квиз, свой сайт, лид-формы VK.\n\nTilda при подключении шлёт `test=test` — отвечаем `ok`.\nФорма получает ответ сразу после проверки контакта, дальше схема работает в фоне.",
+        "height": 740,
+        "width": 1040,
+        "color": 5
+      },
+      "id": "e836b0e3-3dff-5a0c-ab22-63b43852728a",
+      "name": "Заметка: вход",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-bitrix24",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2160068a-ec60-5ae2-8361-7e47162330ea",
+      "name": "Заявка с сайта",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "5448a43f-d717-5f6d-abb9-5e5a5a92add1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f9fc2815-e597-518a-98b2-d975d4946291",
+              "leftValue": "={{ $json.body.test }}",
+              "rightValue": "test",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d231f846-760d-551a-879f-be046f4423b6",
+      "name": "Проверка от Tilda?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "4011df0b-a0eb-5775-bcab-f4e66c680e76",
+      "name": "Ответ Tilda: ok",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Формы присылают поля по-разному: Tilda — Name/Phone/Email, свой сайт — name/phone…\n// Приводим к одному виду, телефон — к формату +79991234567.\nconst b = $json.body ?? $json;\nconst pick = (...keys) => {\n  for (const k of keys) {\n    const v = b[k];\n    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();\n  }\n  return '';\n};\nconst digits = pick('Phone', 'phone', 'tel').replace(/\\D/g, '');\nlet phone = '';\nif (digits.length === 11 && /^[78]/.test(digits)) phone = '+7' + digits.slice(1);\nelse if (digits.length === 10 && digits[0] === '9') phone = '+7' + digits;\nelse if (digits.length >= 11 && digits.length <= 15) phone = '+' + digits;\n\nconst email = pick('Email', 'email').toLowerCase();\nconst telegram = pick('Telegram', 'telegram');\nconst formid = pick('formid');\nreturn { json: {\n  name: pick('Name', 'name', 'fio') || 'Без имени',\n  phone, email, telegram,\n  course: pick('Course', 'course', 'product'),\n  message: pick('Comment', 'comment', 'message', 'Textarea'),\n  source: pick('source') || (formid ? 'tilda' : 'site'),\n  form: pick('formname', 'form') || 'Форма на сайте',\n  utm_source: pick('utm_source'), utm_medium: pick('utm_medium'), utm_campaign: pick('utm_campaign'),\n  has_contact: Boolean(phone || email || telegram),\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "e00f3875-5239-5a0f-83d9-059b819b350b",
+      "name": "Нормализация",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d2c85632-8029-596d-8270-89e0a77b4014",
+              "leftValue": "={{ $json.has_contact }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "5cfe24df-6a06-531a-bc27-4cc7efef959c",
+      "name": "Есть телефон или e-mail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'Укажите телефон, e-mail или Telegram' } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "43a04ec3-235e-52b0-a0ef-ff384ef6d3cc",
+      "name": "Ответ: нет контакта",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: 'Заявка принята' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b07ea313-8ec7-5c42-a315-43e9edcb910d",
+      "name": "Ответ форме: принято",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Дубли\nТот же телефон или e-mail за 30 дней — не новая сделка: дописываем примечанием в сделку Битрикс24 и коротко пишем менеджеру. Нейросеть не вызываем — экономим токены.",
+        "height": 740,
+        "width": 520,
+        "color": 4
+      },
+      "id": "fe24404e-f11f-5481-8590-175042aa013c",
+      "name": "Заметка: дубли",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2795ca6a-ea45-59d5-8926-fb6f29fdf161",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "09cb2b54-5559-5be0-b39e-fc97c7db9a99",
+      "name": "Повторная заявка?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "=↻ <b>Повторная заявка</b> · сделка №{{ $('Есть сделка в CRM?').item.json.deal.id }}\n👤 {{ $('Есть сделка в CRM?').item.json.deal.name }} · {{ $('Есть сделка в CRM?').item.json.deal.stage_title }}{{ $('Есть сделка в CRM?').item.json.deal.manager ? ' · ' + $('Есть сделка в CRM?').item.json.deal.manager : ' · без ответственного' }}\n{{ $('Нормализация').item.json.message ? '💬 «' + $('Нормализация').item.json.message + '»' : '' }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "ea9bbad3-8003-5e22-aad2-ff8dec21baab",
+      "name": "Менеджеру: повторная",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        720
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 3. AI-квалификация\nМодель оценивает заявку: горячая / тёплая / холодная / спам, балл, резюме и следующий шаг для менеджера.\n\nВ демо отвечает двойник на правилах. Настоящая модель (OpenAI, DeepSeek, локальная) — смена Base URL и ключа в учётке, схема та же. Если модель не ответила — заявка всё равно попадёт в CRM с оценкой «тёплая».",
+        "height": 740,
+        "width": 620,
+        "color": 6
+      },
+      "id": "9ef97c38-5dde-58f4-9a34-02dd7fd0cd68",
+      "name": "Заметка: AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Заявка (телефон и e-mail в нейросеть не передаём — только факт их наличия):\n{{ (l => JSON.stringify({ name: l.name.split(' ')[0], has_phone: Boolean(l.phone), has_email: Boolean(l.email), telegram: l.telegram, course: l.course, message: l.message, source: l.source, utm_medium: l.utm_medium }, null, 2))($('Нормализация').item.json) }}",
+        "hasOutputParser": false,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Ты помощник отдела продаж онлайн-школы «Маяк». Оцени заявку на обучение и ответь только JSON без пояснений:\n{\"temperature\": \"hot|warm|cold|spam\", \"score\": 0-100, \"summary\": \"одно предложение для менеджера\", \"next_step\": \"что сделать менеджеру\", \"reasons\": [\"коротко, почему такая оценка\"]}\n\nhot — готов купить или записаться, спрашивает про оплату, рассрочку, старт потока, обучение для компании.\nwarm — интересуется программой, ценой, трудоустройством, пробным уроком.\ncold — просто узнаёт, планирует нескоро, считает дорогим.\nspam — реклама, ссылки, предложения услуг.\n\nКурсы: Python-разработчик 89 900 ₽ (старт 15 января), Аналитик данных 79 900 ₽ (22 января), UX/UI-дизайнер 69 900 ₽ (29 января), Интернет-маркетолог 49 900 ₽ (15 января), Английский для IT 24 900 ₽ (каждый понедельник). Рассрочка 0% на 12 месяцев."
+            }
+          ]
+        }
+      },
+      "id": "91f1be42-90dc-5dc5-9068-7af3720ea64b",
+      "name": "AI-квалификация",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1600,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.1,
+          "responseFormat": "json_object",
+          "maxRetries": 1,
+          "timeout": 30000
+        }
+      },
+      "id": "2b581ee8-01c6-5176-8561-224143927aad",
+      "name": "Модель",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1600,
+        520
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "cred-openai",
+          "name": "Нейросеть (OpenAI-совместимый API)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Достаём JSON из ответа модели. Если модель ошиблась или не ответила — оценка по умолчанию.\nconst lead = $('Нормализация').item.json;\nlet ai = null;\ntry {\n  // С форматом ответа json_object узел отдаёт уже разобранный объект, иначе — текст в поле text\n  if ($json.temperature) ai = $json;\n  else {\n    const raw = String($json.text ?? '');\n    ai = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\n  }\n} catch (e) {}\nconst ok = ai && ['hot', 'warm', 'cold', 'spam'].includes(ai.temperature);\nreturn { json: {\n  ...lead,\n  temperature: ok ? ai.temperature : 'warm',\n  score: ok ? Math.max(0, Math.min(100, Math.round(Number(ai.score) || 0))) : 50,\n  summary: ok ? String(ai.summary || '') : 'Нейросеть не ответила — оценка по умолчанию, проверьте заявку.',\n  next_step: ok ? String(ai.next_step || '') : 'Позвонить и уточнить запрос.',\n  reasons: ok && Array.isArray(ai.reasons) ? ai.reasons.slice(0, 6).map(String) : [],\n  ai_model: ok ? String(ai.model || 'LLM') : 'нет ответа модели',\n  n8n_execution: `${$workflow.id}/${$execution.id}`,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "4b6a956a-c26e-57e6-9559-b0f96fd92546",
+      "name": "Разбор ответа AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Сделка в Битрикс24 и карточка менеджеру\nНужна переменная `BITRIX_WEBHOOK` — адрес входящего вебхука (Битрикс24 → Разработчикам → Другое → Входящий вебхук, права «CRM»), например `https://school.bitrix24.ru/rest/1/abc123/`. Входящие вебхуки работают на платных тарифах.\n\nДальше всё как в основной схеме: карточка в чат продаж и строка в таблицу.",
+        "height": 720,
+        "width": 940,
+        "color": 3
+      },
+      "id": "a1986ea3-9483-5e51-9647-cca8ec8e1a4a",
+      "name": "Заметка: CRM и Telegram",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Карточка заявки для чата продаж (Telegram HTML)\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rub = n => String(n || 0).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' ') + ' ₽';\nconst pretty = p => /^\\+7\\d{10}$/.test(p) ? `+7 ${p.slice(2,5)} ${p.slice(5,8)}-${p.slice(8,10)}-${p.slice(10)}` : p;\nconst SRC = { tilda: 'Tilda', site: 'сайт', quiz: 'квиз', vk: 'ВКонтакте', order: 'заказ' };\nconst HEAD = { hot: '🔥 <b>Горячая заявка</b>', warm: '🙂 <b>Тёплая заявка</b>', cold: '❄️ <b>Холодная заявка</b>', spam: '🚫 <b>Спам</b>' };\n\nfunction card(d) {\n  const utm = [d.utm_source, d.utm_medium, d.utm_campaign].filter(Boolean).join(' / ');\n  return [\n    `${HEAD[d.temperature] || '📥 <b>Заявка</b>'} · ${d.score}/100`,\n    '',\n    `👤 <b>${esc(d.name)}</b>${d.phone ? ' · ' + pretty(d.phone) : ''}`,\n    (d.email || d.telegram) ? `✉️ ${esc([d.email, d.telegram].filter(Boolean).join(' · '))}` : null,\n    `🎓 ${esc(d.course || 'курс не выбран')}${d.amount ? ' · ' + rub(d.amount) : ''}`,\n    d.message ? `💬 «${esc(d.message)}»` : null,\n    '',\n    `🤖 <i>${esc(d.summary)}</i>`,\n    `👉 ${esc(d.next_step)}`,\n    '',\n    `Источник: ${SRC[d.source] || esc(d.source)}${utm ? ' · ' + esc(utm) : ''} · сделка №${d.id}`,\n  ].filter(l => l !== null).join('\\n');\n}\n\nconst d = $json.deal;\nreturn { json: { deal_id: d.id, temperature: d.temperature, text: card(d),\n  crm_url: d.crm_url || `${$env.FLOWHUB_PUBLIC_URL}/crm/deals/${d.id}` } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "5c01ae90-8f82-52f6-8815-c183773f7b00",
+      "name": "Карточка для менеджера",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3e96d353-d60c-5daf-88e0-3b4f236ad183",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "горячая"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9a6e25f6-2f59-5e9a-b771-8a394dc7393b",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "тёплая"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8aad72d3-9a29-5f4b-bf3b-fe81ca492122",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "холодная"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4d6fc638-e482-5561-95fa-d83cae8d9891",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "spam",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "спам"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3d041d5-846c-5408-910b-fdfcb70117d0",
+      "name": "Оценка",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        400,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🙋 Беру в работу",
+                    "additionalFields": {
+                      "callback_data": "=take:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ Отказ",
+                    "additionalFields": {
+                      "callback_data": "=lost:{{ $json.deal_id }}"
+                    }
+                  },
+                  {
+                    "text": "🚫 Спам",
+                    "additionalFields": {
+                      "callback_data": "=spam:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть в CRM",
+                    "additionalFields": {
+                      "url": "={{ $json.crm_url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "478eafb4-a3c9-5b58-96ec-478cdf2d0359",
+      "name": "Чат продаж: горячая",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        940
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🙋 Беру в работу",
+                    "additionalFields": {
+                      "callback_data": "=take:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ Отказ",
+                    "additionalFields": {
+                      "callback_data": "=lost:{{ $json.deal_id }}"
+                    }
+                  },
+                  {
+                    "text": "🚫 Спам",
+                    "additionalFields": {
+                      "callback_data": "=spam:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть в CRM",
+                    "additionalFields": {
+                      "url": "={{ $json.crm_url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "01120e04-d660-50be-b240-02c36cf73023",
+      "name": "Чат продаж: тёплая",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        1120
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "0e3e91a4-6d2f-52b5-9f0f-6978f5863bc9",
+      "name": "Спам: не беспокоим",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        640,
+        1480
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Таблица\nЕсли задан `GOOGLE_SHEET_ID` — строка уходит в Google Таблицу (первая строка листа «Заявки» — заголовки). Иначе — в демо-таблицу CRM.",
+        "height": 720,
+        "width": 700,
+        "color": 2
+      },
+      "id": "83072548-69b8-5702-927f-cf4acd12511f",
+      "name": "Заметка: таблица",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Сделка в CRM').item.json.deal;\nconst TEMP = { hot: '🔥 горячая', warm: 'тёплая', cold: 'холодная', spam: 'спам' };\nconst p = d.phone || '';\nreturn { json: {\n  'Дата': DateTime.fromISO(d.created_at).setZone('Europe/Moscow').toFormat('dd.MM.yyyy HH:mm'),\n  'Сделка': d.id,\n  'Имя': d.name,\n  'Телефон': /^\\+7\\d{10}$/.test(p) ? `+7 ${p.slice(2,5)} ${p.slice(5,8)}-${p.slice(8,10)}-${p.slice(10)}` : p,\n  'E-mail': d.email,\n  'Курс': d.course,\n  'Источник': d.source,\n  'UTM': [d.utm_source, d.utm_medium, d.utm_campaign].filter(Boolean).join('/'),\n  'Оценка': TEMP[d.temperature] || d.temperature,\n  'Балл': d.score,\n  'Резюме AI': d.summary,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "f36cf5de-faf0-5cc1-a3e6-eb3b30faed71",
+      "name": "Строка для таблицы",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9ccb7581-6dda-5c4a-bb73-aa313c04ea93",
+              "leftValue": "={{ $env.GOOGLE_SHEET_ID }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fce6680f-fdc2-56ec-b517-30b5b848a305",
+      "name": "Google Таблица подключена?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Заявки"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1cfdc8c4-eb06-59fa-91cb-6d4c60a83417",
+      "name": "Google Таблица",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1400,
+        980
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-google",
+          "name": "Google Таблицы"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLOWHUB_API }}/api/sheets/Заявки/rows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "646a36ea-8fba-5adf-a706-4a49d5054592",
+      "name": "Демо-таблица",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        1220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BITRIX_WEBHOOK.replace(/\\/$/, '') }}/crm.duplicate.findbycomm.json",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ entity_type: 'LEAD', type: $json.phone ? 'PHONE' : 'EMAIL', values: [$json.phone || $json.email] }) }}"
+      },
+      "id": "da0b3f1c-f0e1-59ff-9cee-d4c738c8d75a",
+      "name": "Битрикс24: поиск дубля",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ids = $json.result?.LEAD ?? [];\nconst id = ids.length ? Math.max(...ids) : null;\nreturn { json: { found: Boolean(id), deal: id ? { id, name: $('Нормализация').item.json.name, stage_title: 'в Битрикс24', manager: '' } : null } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "f7bd2886-1dd7-596e-bb06-14748cb7eaa0",
+      "name": "Есть сделка в CRM?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BITRIX_WEBHOOK.replace(/\\/$/, '') }}/crm.timeline.comment.add.json",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: { ENTITY_TYPE: 'lead', ENTITY_ID: $json.deal.id, COMMENT: 'Повторная заявка с сайта: ' + ($('Нормализация').item.json.message || 'без комментария') } }) }}"
+      },
+      "id": "b5757788-f21a-5671-928e-82d9f9c4ea88",
+      "name": "Битрикс24: комментарий",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BITRIX_WEBHOOK.replace(/\\/$/, '') }}/crm.lead.add.json",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (l => JSON.stringify({ fields: {\n  TITLE: `${l.course || 'Заявка'} — ${l.name}`,\n  NAME: l.name,\n  SOURCE_ID: 'WEB',\n  SOURCE_DESCRIPTION: l.form,\n  COMMENTS: `${l.message}\\n\\nAI: ${l.summary}\\nСледующий шаг: ${l.next_step}\\nОценка: ${l.temperature}, ${l.score}/100`,\n  PHONE: l.phone ? [{ VALUE: l.phone, VALUE_TYPE: 'WORK' }] : [],\n  EMAIL: l.email ? [{ VALUE: l.email, VALUE_TYPE: 'WORK' }] : [],\n  UTM_SOURCE: l.utm_source, UTM_MEDIUM: l.utm_medium, UTM_CAMPAIGN: l.utm_campaign,\n}, params: { REGISTER_SONET_EVENT: 'Y' } }))($json) }}"
+      },
+      "id": "b9576915-cde2-595e-b7c7-70bba03751be",
+      "name": "Битрикс24: новый лид",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -40,
+        1020
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const PRICES = { 'Python-разработчик': 89900, 'Аналитик данных': 79900, 'UX/UI-дизайнер': 69900,\n  'Интернет-маркетолог': 49900, 'Английский для IT': 24900 };\n// Приводим ответ CRM к тому же виду, что у встроенной CRM: дальше схема (карточка, таблица) не меняется\nconst lead = $('Разбор ответа AI').item.json;\nreturn { json: { deal: { ...lead, id: $json.result, crm_url: `${new URL($env.BITRIX_WEBHOOK).origin}/crm/lead/details/${$json.result}/`, amount: PRICES[lead.course] || 0,\n  created_at: DateTime.now().toISO(), stage_title: 'Новая' } } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "252330bd-c45b-595c-a0f6-9ed81a49bbdb",
+      "name": "Сделка в CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        1200
+      ]
+    }
+  ],
+  "connections": {
+    "Заявка с сайта": {
+      "main": [
+        [
+          {
+            "node": "Проверка от Tilda?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Проверка от Tilda?": {
+      "main": [
+        [
+          {
+            "node": "Ответ Tilda: ok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Нормализация",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нормализация": {
+      "main": [
+        [
+          {
+            "node": "Есть телефон или e-mail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Есть телефон или e-mail?": {
+      "main": [
+        [
+          {
+            "node": "Ответ форме: принято",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ответ: нет контакта",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ответ форме: принято": {
+      "main": [
+        [
+          {
+            "node": "Битрикс24: поиск дубля",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повторная заявка?": {
+      "main": [
+        [
+          {
+            "node": "Битрикс24: комментарий",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI-квалификация",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Модель": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI-квалификация",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI-квалификация": {
+      "main": [
+        [
+          {
+            "node": "Разбор ответа AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Разбор ответа AI": {
+      "main": [
+        [
+          {
+            "node": "Битрикс24: новый лид",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Карточка для менеджера": {
+      "main": [
+        [
+          {
+            "node": "Оценка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Оценка": {
+      "main": [
+        [
+          {
+            "node": "Чат продаж: горячая",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Чат продаж: тёплая",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Строка для таблицы",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Спам: не беспокоим",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чат продаж: горячая": {
+      "main": [
+        [
+          {
+            "node": "Строка для таблицы",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чат продаж: тёплая": {
+      "main": [
+        [
+          {
+            "node": "Строка для таблицы",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Строка для таблицы": {
+      "main": [
+        [
+          {
+            "node": "Google Таблица подключена?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Таблица подключена?": {
+      "main": [
+        [
+          {
+            "node": "Google Таблица",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Демо-таблица",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Есть сделка в CRM?": {
+      "main": [
+        [
+          {
+            "node": "Повторная заявка?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Битрикс24: поиск дубля": {
+      "main": [
+        [
+          {
+            "node": "Есть сделка в CRM?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Битрикс24: комментарий": {
+      "main": [
+        [
+          {
+            "node": "Менеджеру: повторная",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сделка в CRM": {
+      "main": [
+        [
+          {
+            "node": "Карточка для менеджера",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Битрикс24: новый лид": {
+      "main": [
+        [
+          {
+            "node": "Сделка в CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "lead-machine-bitrix24"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "Битрикс24"
+    }
+  ]
+}

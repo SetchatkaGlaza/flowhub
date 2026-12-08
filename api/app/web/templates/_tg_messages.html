@@ -1,0 +1,21 @@
+{% for m in msgs %}
+<div class="msg" data-id="{{ m.id }}">
+  <div class="bubble">
+    <div class="who">Маяк · заявки <span>бот</span></div>
+    {% if m.photo %}<img class="ph" src="{{ m.photo if m.photo.startswith('http') else '/tg-files/' ~ m.photo }}" alt="">{% endif %}
+    <div class="txt">{{ m.text|tg_html|safe }}</div>
+    <div class="time">{% if m.edited_at %}изменено {% endif %}{{ (m.edited_at or m.created_at)|fmt_dt }}</div>
+  </div>
+  {% if m.reply_markup and m.reply_markup.inline_keyboard %}
+  <div class="kb">
+    {% for row in m.reply_markup.inline_keyboard %}<div class="kbr">{% for b in row %}
+      {% if b.url %}<a class="kbb" href="{{ b.url }}" target="_blank">{{ b.text }} ↗</a>
+      {% else %}<button class="kbb" onclick="press({{ m.id }}, '{{ b.callback_data }}', this)">{{ b.text }}</button>{% endif %}
+    {% endfor %}</div>{% endfor %}
+  </div>
+  {% endif %}
+  {% if m.toast %}<div class="toast">{{ m.toast }}</div>{% endif %}
+</div>
+{% else %}
+<div class="empty">Сообщений пока нет. Отправьте заявку с сайта школы или с пульта.</div>
+{% endfor %}

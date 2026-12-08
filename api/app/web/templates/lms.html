@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Платформа уроков «Маяк»</title><link rel="stylesheet" href="/static/app.css"></head>
+<body style="display:grid;place-items:center;min-height:100vh">
+<div class="card" style="width:420px;text-align:center;padding:30px">
+{% if down %}<div style="font-size:42px">🛠</div><h2>Платформа недоступна</h2><p class="muted">503 Service Unavailable — включено с демо-пульта, чтобы показать алерт мониторинга.</p>
+{% else %}<div style="font-size:42px">🎓</div><h2>Платформа уроков работает</h2><p class="muted">Эту страницу каждые 5 минут проверяет схема мониторинга в n8n.</p>{% endif %}
+</div></body></html>

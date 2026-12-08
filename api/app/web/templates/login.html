@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вход · FlowHub</title><link rel="stylesheet" href="/static/app.css"></head>
+<body style="display:grid;place-items:center;min-height:100vh;background:linear-gradient(135deg,#11152a,#262c55)">
+<form method="post" action="/login" class="card" style="width:340px;padding:26px">
+  <div class="logo" style="color:var(--tx);padding:0 0 16px"><i><svg width="20" height="20" viewBox="0 0 32 32"><path d="M5 16h7l4-8 4 16 3-8h4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+    <div>FlowHub<small style="color:var(--mut)">CRM школы «{{ settings().school_name }}»</small></div></div>
+  {% if error %}<div class="alert" style="background:#fee2e2;border-color:#fecaca">{{ error }}</div>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label class="muted">Логин</label><input name="login" value="admin" style="width:100%;margin:4px 0 12px">
+  <label class="muted">Пароль</label><input name="password" type="password" style="width:100%;margin:4px 0 18px">
+  <button class="btn p" style="width:100%;justify-content:center">Войти</button>
+  <p class="muted" style="font-size:12px;margin:14px 0 0">Демо: admin / admin123</p>
+</form>
+</body></html>

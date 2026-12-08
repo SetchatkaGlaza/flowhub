@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+api/.env
+api/data/
+api/tests/.tmp/
+.pytest_cache/
+_gen/raw/

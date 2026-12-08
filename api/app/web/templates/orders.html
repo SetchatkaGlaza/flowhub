@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Заказы{% endblock %}
+{% block main %}
+<div class="top"><h1>Заказы</h1><span class="muted">в демо CRM играет роль магазина: заказы приходят вебхуком в формате WooCommerce</span></div>
+<div class="card" style="padding:0">
+<table>
+  <tr><th>Заказ</th><th>Создан</th><th>Покупатель</th><th>Курс</th><th>Сумма</th><th>Статус</th><th>Напоминание</th><th></th></tr>
+  {% for o in orders %}
+  <tr>
+    <td><b>{{ o.number }}</b></td><td class="muted">{{ o.created_at|fmt_dt }}</td>
+    <td>{% if o.deal_id %}<a href="/crm/deals/{{ o.deal_id }}">{{ o.name }}</a>{% else %}{{ o.name }}{% endif %}<br><small class="muted">{{ o.email }}</small></td>
+    <td>{{ o.course }}</td><td><b>{{ o.amount|money }}</b></td>
+    <td><span class="pill s-{{ o.status }}">{{ {'paid':'оплачен','pending':'ждёт оплату','cancelled':'отменён'}[o.status] }}</span>{% if o.paid_at %}<br><small class="muted">{{ o.paid_at|fmt_dt }}</small>{% endif %}</td>
+    <td>{% if o.reminded_at %}✉️ {{ o.reminded_at|fmt_dt }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if o.status=='pending' %}<a href="/pay/{{ o.id }}" target="_blank">страница оплаты</a>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="8" class="muted" style="padding:20px">Заказов пока нет</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

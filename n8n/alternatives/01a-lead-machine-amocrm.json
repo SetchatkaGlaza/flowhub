@@ -1,0 +1,1166 @@
+{
+  "name": "1a. Заявки → amoCRM (вариант схемы 1)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Приём заявки\nВебхук принимает формы **Tilda**, квиз, свой сайт, лид-формы VK.\n\nTilda при подключении шлёт `test=test` — отвечаем `ok`.\nФорма получает ответ сразу после проверки контакта, дальше схема работает в фоне.",
+        "height": 740,
+        "width": 1040,
+        "color": 5
+      },
+      "id": "11d03e0d-25ad-5942-8c46-130a4185bbb7",
+      "name": "Заметка: вход",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-amocrm",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "373ac2e5-ad86-5d6c-ae50-67f78b93d8dd",
+      "name": "Заявка с сайта",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "18914fd3-b3c6-55f5-8d08-df1cba2a4751"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f9fc2815-e597-518a-98b2-d975d4946291",
+              "leftValue": "={{ $json.body.test }}",
+              "rightValue": "test",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "de30177a-1009-578c-bfe9-78d03e8cbeca",
+      "name": "Проверка от Tilda?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "071553ac-158d-5c4f-ad95-560bb8a79dcb",
+      "name": "Ответ Tilda: ok",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Формы присылают поля по-разному: Tilda — Name/Phone/Email, свой сайт — name/phone…\n// Приводим к одному виду, телефон — к формату +79991234567.\nconst b = $json.body ?? $json;\nconst pick = (...keys) => {\n  for (const k of keys) {\n    const v = b[k];\n    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();\n  }\n  return '';\n};\nconst digits = pick('Phone', 'phone', 'tel').replace(/\\D/g, '');\nlet phone = '';\nif (digits.length === 11 && /^[78]/.test(digits)) phone = '+7' + digits.slice(1);\nelse if (digits.length === 10 && digits[0] === '9') phone = '+7' + digits;\nelse if (digits.length >= 11 && digits.length <= 15) phone = '+' + digits;\n\nconst email = pick('Email', 'email').toLowerCase();\nconst telegram = pick('Telegram', 'telegram');\nconst formid = pick('formid');\nreturn { json: {\n  name: pick('Name', 'name', 'fio') || 'Без имени',\n  phone, email, telegram,\n  course: pick('Course', 'course', 'product'),\n  message: pick('Comment', 'comment', 'message', 'Textarea'),\n  source: pick('source') || (formid ? 'tilda' : 'site'),\n  form: pick('formname', 'form') || 'Форма на сайте',\n  utm_source: pick('utm_source'), utm_medium: pick('utm_medium'), utm_campaign: pick('utm_campaign'),\n  has_contact: Boolean(phone || email || telegram),\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "bb7e68f4-e434-5657-9b42-f93ef592aaf6",
+      "name": "Нормализация",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d2c85632-8029-596d-8270-89e0a77b4014",
+              "leftValue": "={{ $json.has_contact }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "14fa1728-d8be-5e87-8d49-81b76a45babc",
+      "name": "Есть телефон или e-mail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'Укажите телефон, e-mail или Telegram' } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "a1b71423-dee3-5a83-b690-ba029f7a4303",
+      "name": "Ответ: нет контакта",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: 'Заявка принята' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "d5d5779f-6821-5518-b001-03be9aa2ef71",
+      "name": "Ответ форме: принято",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Дубли\nТот же телефон или e-mail за 30 дней — не новая сделка: дописываем примечанием в сделку amoCRM и коротко пишем менеджеру. Нейросеть не вызываем — экономим токены.",
+        "height": 740,
+        "width": 520,
+        "color": 4
+      },
+      "id": "28fe4ab6-07f0-5c88-b185-1fba702f5119",
+      "name": "Заметка: дубли",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2795ca6a-ea45-59d5-8926-fb6f29fdf161",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b34b092d-9f3c-5d2a-9ae5-3fa2807b199d",
+      "name": "Повторная заявка?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "=↻ <b>Повторная заявка</b> · сделка №{{ $('Есть сделка в CRM?').item.json.deal.id }}\n👤 {{ $('Есть сделка в CRM?').item.json.deal.name }} · {{ $('Есть сделка в CRM?').item.json.deal.stage_title }}{{ $('Есть сделка в CRM?').item.json.deal.manager ? ' · ' + $('Есть сделка в CRM?').item.json.deal.manager : ' · без ответственного' }}\n{{ $('Нормализация').item.json.message ? '💬 «' + $('Нормализация').item.json.message + '»' : '' }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "a350c6d0-103d-5caa-b917-e6006f23b1c2",
+      "name": "Менеджеру: повторная",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        720
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 3. AI-квалификация\nМодель оценивает заявку: горячая / тёплая / холодная / спам, балл, резюме и следующий шаг для менеджера.\n\nВ демо отвечает двойник на правилах. Настоящая модель (OpenAI, DeepSeek, локальная) — смена Base URL и ключа в учётке, схема та же. Если модель не ответила — заявка всё равно попадёт в CRM с оценкой «тёплая».",
+        "height": 740,
+        "width": 620,
+        "color": 6
+      },
+      "id": "890b7aa3-b05f-536b-8f2d-8643b474917d",
+      "name": "Заметка: AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Заявка (телефон и e-mail в нейросеть не передаём — только факт их наличия):\n{{ (l => JSON.stringify({ name: l.name.split(' ')[0], has_phone: Boolean(l.phone), has_email: Boolean(l.email), telegram: l.telegram, course: l.course, message: l.message, source: l.source, utm_medium: l.utm_medium }, null, 2))($('Нормализация').item.json) }}",
+        "hasOutputParser": false,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Ты помощник отдела продаж онлайн-школы «Маяк». Оцени заявку на обучение и ответь только JSON без пояснений:\n{\"temperature\": \"hot|warm|cold|spam\", \"score\": 0-100, \"summary\": \"одно предложение для менеджера\", \"next_step\": \"что сделать менеджеру\", \"reasons\": [\"коротко, почему такая оценка\"]}\n\nhot — готов купить или записаться, спрашивает про оплату, рассрочку, старт потока, обучение для компании.\nwarm — интересуется программой, ценой, трудоустройством, пробным уроком.\ncold — просто узнаёт, планирует нескоро, считает дорогим.\nspam — реклама, ссылки, предложения услуг.\n\nКурсы: Python-разработчик 89 900 ₽ (старт 15 января), Аналитик данных 79 900 ₽ (22 января), UX/UI-дизайнер 69 900 ₽ (29 января), Интернет-маркетолог 49 900 ₽ (15 января), Английский для IT 24 900 ₽ (каждый понедельник). Рассрочка 0% на 12 месяцев."
+            }
+          ]
+        }
+      },
+      "id": "68ba26f6-ebf2-569e-b155-3ab0d6963423",
+      "name": "AI-квалификация",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1600,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.1,
+          "responseFormat": "json_object",
+          "maxRetries": 1,
+          "timeout": 30000
+        }
+      },
+      "id": "c63a0baa-07d4-59c0-b7da-fe4526f02358",
+      "name": "Модель",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1600,
+        520
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "cred-openai",
+          "name": "Нейросеть (OpenAI-совместимый API)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Достаём JSON из ответа модели. Если модель ошиблась или не ответила — оценка по умолчанию.\nconst lead = $('Нормализация').item.json;\nlet ai = null;\ntry {\n  // С форматом ответа json_object узел отдаёт уже разобранный объект, иначе — текст в поле text\n  if ($json.temperature) ai = $json;\n  else {\n    const raw = String($json.text ?? '');\n    ai = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\n  }\n} catch (e) {}\nconst ok = ai && ['hot', 'warm', 'cold', 'spam'].includes(ai.temperature);\nreturn { json: {\n  ...lead,\n  temperature: ok ? ai.temperature : 'warm',\n  score: ok ? Math.max(0, Math.min(100, Math.round(Number(ai.score) || 0))) : 50,\n  summary: ok ? String(ai.summary || '') : 'Нейросеть не ответила — оценка по умолчанию, проверьте заявку.',\n  next_step: ok ? String(ai.next_step || '') : 'Позвонить и уточнить запрос.',\n  reasons: ok && Array.isArray(ai.reasons) ? ai.reasons.slice(0, 6).map(String) : [],\n  ai_model: ok ? String(ai.model || 'LLM') : 'нет ответа модели',\n  n8n_execution: `${$workflow.id}/${$execution.id}`,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "c2746a62-8d73-5c2b-9b03-2579cb90517d",
+      "name": "Разбор ответа AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Сделка в amoCRM и карточка менеджеру\nНужны переменные `AMO_DOMAIN` (например `school.amocrm.ru`) и, по желанию, `AMO_PIPELINE_ID`. Учётка «amoCRM» — Header Auth: `Authorization` = `Bearer <долгосрочный токен>` (amoCRM → Настройки → Интеграции → Создать интеграцию → Ключи и доступы).\n\nДальше всё как в основной схеме: карточка в чат продаж и строка в таблицу.",
+        "height": 720,
+        "width": 940,
+        "color": 3
+      },
+      "id": "67f3205e-d684-5736-a743-0ace5148eead",
+      "name": "Заметка: CRM и Telegram",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Карточка заявки для чата продаж (Telegram HTML)\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rub = n => String(n || 0).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' ') + ' ₽';\nconst pretty = p => /^\\+7\\d{10}$/.test(p) ? `+7 ${p.slice(2,5)} ${p.slice(5,8)}-${p.slice(8,10)}-${p.slice(10)}` : p;\nconst SRC = { tilda: 'Tilda', site: 'сайт', quiz: 'квиз', vk: 'ВКонтакте', order: 'заказ' };\nconst HEAD = { hot: '🔥 <b>Горячая заявка</b>', warm: '🙂 <b>Тёплая заявка</b>', cold: '❄️ <b>Холодная заявка</b>', spam: '🚫 <b>Спам</b>' };\n\nfunction card(d) {\n  const utm = [d.utm_source, d.utm_medium, d.utm_campaign].filter(Boolean).join(' / ');\n  return [\n    `${HEAD[d.temperature] || '📥 <b>Заявка</b>'} · ${d.score}/100`,\n    '',\n    `👤 <b>${esc(d.name)}</b>${d.phone ? ' · ' + pretty(d.phone) : ''}`,\n    (d.email || d.telegram) ? `✉️ ${esc([d.email, d.telegram].filter(Boolean).join(' · '))}` : null,\n    `🎓 ${esc(d.course || 'курс не выбран')}${d.amount ? ' · ' + rub(d.amount) : ''}`,\n    d.message ? `💬 «${esc(d.message)}»` : null,\n    '',\n    `🤖 <i>${esc(d.summary)}</i>`,\n    `👉 ${esc(d.next_step)}`,\n    '',\n    `Источник: ${SRC[d.source] || esc(d.source)}${utm ? ' · ' + esc(utm) : ''} · сделка №${d.id}`,\n  ].filter(l => l !== null).join('\\n');\n}\n\nconst d = $json.deal;\nreturn { json: { deal_id: d.id, temperature: d.temperature, text: card(d),\n  crm_url: d.crm_url || `${$env.FLOWHUB_PUBLIC_URL}/crm/deals/${d.id}` } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "fd5b3003-ceba-50e1-923f-5faa2577239a",
+      "name": "Карточка для менеджера",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3e96d353-d60c-5daf-88e0-3b4f236ad183",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "горячая"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9a6e25f6-2f59-5e9a-b771-8a394dc7393b",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "тёплая"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8aad72d3-9a29-5f4b-bf3b-fe81ca492122",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "холодная"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4d6fc638-e482-5561-95fa-d83cae8d9891",
+                    "leftValue": "={{ $json.temperature }}",
+                    "rightValue": "spam",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "спам"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "17c3d35f-a616-5ade-b0aa-94264318f86b",
+      "name": "Оценка",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        400,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🙋 Беру в работу",
+                    "additionalFields": {
+                      "callback_data": "=take:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ Отказ",
+                    "additionalFields": {
+                      "callback_data": "=lost:{{ $json.deal_id }}"
+                    }
+                  },
+                  {
+                    "text": "🚫 Спам",
+                    "additionalFields": {
+                      "callback_data": "=spam:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть в CRM",
+                    "additionalFields": {
+                      "url": "={{ $json.crm_url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "140dc822-1b23-5366-97e5-ba097ba0c9cd",
+      "name": "Чат продаж: горячая",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        940
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🙋 Беру в работу",
+                    "additionalFields": {
+                      "callback_data": "=take:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ Отказ",
+                    "additionalFields": {
+                      "callback_data": "=lost:{{ $json.deal_id }}"
+                    }
+                  },
+                  {
+                    "text": "🚫 Спам",
+                    "additionalFields": {
+                      "callback_data": "=spam:{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть в CRM",
+                    "additionalFields": {
+                      "url": "={{ $json.crm_url }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "6415062a-cc4b-55ce-8f33-c33489f7c332",
+      "name": "Чат продаж: тёплая",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        1120
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "13c38605-c30d-5864-831a-9ee9e571688f",
+      "name": "Спам: не беспокоим",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        640,
+        1480
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Таблица\nЕсли задан `GOOGLE_SHEET_ID` — строка уходит в Google Таблицу (первая строка листа «Заявки» — заголовки). Иначе — в демо-таблицу CRM.",
+        "height": 720,
+        "width": 700,
+        "color": 2
+      },
+      "id": "e281f81b-1943-5592-8857-90a4ed304d8b",
+      "name": "Заметка: таблица",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Сделка в CRM').item.json.deal;\nconst TEMP = { hot: '🔥 горячая', warm: 'тёплая', cold: 'холодная', spam: 'спам' };\nconst p = d.phone || '';\nreturn { json: {\n  'Дата': DateTime.fromISO(d.created_at).setZone('Europe/Moscow').toFormat('dd.MM.yyyy HH:mm'),\n  'Сделка': d.id,\n  'Имя': d.name,\n  'Телефон': /^\\+7\\d{10}$/.test(p) ? `+7 ${p.slice(2,5)} ${p.slice(5,8)}-${p.slice(8,10)}-${p.slice(10)}` : p,\n  'E-mail': d.email,\n  'Курс': d.course,\n  'Источник': d.source,\n  'UTM': [d.utm_source, d.utm_medium, d.utm_campaign].filter(Boolean).join('/'),\n  'Оценка': TEMP[d.temperature] || d.temperature,\n  'Балл': d.score,\n  'Резюме AI': d.summary,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "6020a56c-0acb-5404-a804-2d97e55a13b1",
+      "name": "Строка для таблицы",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9ccb7581-6dda-5c4a-bb73-aa313c04ea93",
+              "leftValue": "={{ $env.GOOGLE_SHEET_ID }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "994d8b8e-9d4d-5fa0-b5aa-032e89118862",
+      "name": "Google Таблица подключена?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Заявки"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "e5f66330-1551-5fba-ba2a-70e9055e0f2e",
+      "name": "Google Таблица",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1400,
+        980
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cred-google",
+          "name": "Google Таблицы"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLOWHUB_API }}/api/sheets/Заявки/rows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "b9629cb0-5b3f-59c1-9fa6-22d7021b2523",
+      "name": "Демо-таблица",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        1220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://{{ $env.AMO_DOMAIN }}/api/v4/contacts",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.phone || $json.email }}"
+            },
+            {
+              "name": "with",
+              "value": "leads"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "id": "652a603e-14ce-5991-8afb-af8238ebfc4f",
+      "name": "amoCRM: поиск контакта",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-amocrm",
+          "name": "amoCRM"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// amoCRM отвечает 204 без тела, если ничего не нашлось\nconst c = $json._embedded?.contacts?.[0];\nconst leadId = c?._embedded?.leads?.[0]?.id;\nreturn { json: { found: Boolean(leadId), deal: leadId ? { id: leadId, name: c.name, stage_title: 'в amoCRM', manager: '' } : null } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "c40615b7-08ed-5ad1-b2e3-f2e675ec9be4",
+      "name": "Есть сделка в CRM?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.AMO_DOMAIN }}/api/v4/leads/{{ $json.deal.id }}/notes",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify([{ note_type: 'common', params: { text: 'Повторная заявка с сайта: ' + ($('Нормализация').item.json.message || 'без комментария') } }]) }}"
+      },
+      "id": "20695cac-0dba-50d1-bbc8-51095ef6b1af",
+      "name": "amoCRM: примечание",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        540
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-amocrm",
+          "name": "amoCRM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.AMO_DOMAIN }}/api/v4/leads/complex",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (l => JSON.stringify([{\n  name: `${l.course || 'Заявка'} — ${l.name}`,\n  pipeline_id: Number($env.AMO_PIPELINE_ID) || undefined,\n  _embedded: {\n    tags: [{ name: { hot: 'горячая', warm: 'тёплая', cold: 'холодная', spam: 'спам' }[l.temperature] }, { name: l.source }],\n    contacts: [{ first_name: l.name, custom_fields_values: [\n      ...(l.phone ? [{ field_code: 'PHONE', values: [{ value: l.phone, enum_code: 'WORK' }] }] : []),\n      ...(l.email ? [{ field_code: 'EMAIL', values: [{ value: l.email, enum_code: 'WORK' }] }] : []),\n    ] }],\n  },\n}]))($json) }}"
+      },
+      "id": "86f43941-a050-5e7c-aa64-116a19b9b84d",
+      "name": "amoCRM: сделка + контакт",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -40,
+        1020
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-amocrm",
+          "name": "amoCRM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const PRICES = { 'Python-разработчик': 89900, 'Аналитик данных': 79900, 'UX/UI-дизайнер': 69900,\n  'Интернет-маркетолог': 49900, 'Английский для IT': 24900 };\n// Приводим ответ CRM к тому же виду, что у встроенной CRM: дальше схема (карточка, таблица) не меняется\nconst lead = $('Разбор ответа AI').item.json;\nreturn { json: { deal: { ...lead, id: $json[0].id, crm_url: `https://${$env.AMO_DOMAIN}/leads/detail/${$json[0].id}`, amount: PRICES[lead.course] || 0,\n  created_at: DateTime.now().toISO(), stage_title: 'Новая' } } };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "1316e77a-89c3-5db6-b254-b493e7cdbaf6",
+      "name": "Сделка в CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        1200
+      ]
+    }
+  ],
+  "connections": {
+    "Заявка с сайта": {
+      "main": [
+        [
+          {
+            "node": "Проверка от Tilda?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Проверка от Tilda?": {
+      "main": [
+        [
+          {
+            "node": "Ответ Tilda: ok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Нормализация",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нормализация": {
+      "main": [
+        [
+          {
+            "node": "Есть телефон или e-mail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Есть телефон или e-mail?": {
+      "main": [
+        [
+          {
+            "node": "Ответ форме: принято",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ответ: нет контакта",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ответ форме: принято": {
+      "main": [
+        [
+          {
+            "node": "amoCRM: поиск контакта",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повторная заявка?": {
+      "main": [
+        [
+          {
+            "node": "amoCRM: примечание",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI-квалификация",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Модель": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI-квалификация",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI-квалификация": {
+      "main": [
+        [
+          {
+            "node": "Разбор ответа AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Разбор ответа AI": {
+      "main": [
+        [
+          {
+            "node": "amoCRM: сделка + контакт",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Карточка для менеджера": {
+      "main": [
+        [
+          {
+            "node": "Оценка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Оценка": {
+      "main": [
+        [
+          {
+            "node": "Чат продаж: горячая",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Чат продаж: тёплая",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Строка для таблицы",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Спам: не беспокоим",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чат продаж: горячая": {
+      "main": [
+        [
+          {
+            "node": "Строка для таблицы",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чат продаж: тёплая": {
+      "main": [
+        [
+          {
+            "node": "Строка для таблицы",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Строка для таблицы": {
+      "main": [
+        [
+          {
+            "node": "Google Таблица подключена?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Таблица подключена?": {
+      "main": [
+        [
+          {
+            "node": "Google Таблица",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Демо-таблица",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Есть сделка в CRM?": {
+      "main": [
+        [
+          {
+            "node": "Повторная заявка?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "amoCRM: поиск контакта": {
+      "main": [
+        [
+          {
+            "node": "Есть сделка в CRM?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "amoCRM: примечание": {
+      "main": [
+        [
+          {
+            "node": "Менеджеру: повторная",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сделка в CRM": {
+      "main": [
+        [
+          {
+            "node": "Карточка для менеджера",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "amoCRM: сделка + контакт": {
+      "main": [
+        [
+          {
+            "node": "Сделка в CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "lead-machine-amocrm"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "amoCRM"
+    }
+  ]
+}

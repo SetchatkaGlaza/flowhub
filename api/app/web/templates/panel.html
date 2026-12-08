@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Пульт{% endblock %}
+{% block main %}
+<div class="top"><h1>Демо-пульт</h1><span class="muted">запускает схемы n8n так, как это сделали бы сайт, магазин и расписание</span></div>
+<div class="card" style="margin-bottom:16px;display:flex;gap:24px;flex-wrap:wrap">
+  <div><span class="ok-dot {{ '' if n8n_ok else 'bad-dot' }}"></span>n8n {{ 'на связи' if n8n_ok else 'недоступен' }} · <a href="{{ settings().n8n_url }}" target="_blank">открыть редактор ↗</a></div>
+  <div><span class="ok-dot {{ '' if tg_webhook else 'bad-dot' }}"></span>Кнопки Telegram {{ 'подключены' if tg_webhook else 'не подключены (включите схему 5)' }}</div>
+  <div><span class="ok-dot {{ 'bad-dot' if lms_down }}"></span>Платформа уроков {{ 'лежит' if lms_down else 'работает' }}</div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+  <div class="card"><h3 style="margin-top:0">1. Заявка с сайта</h3>
+    <p class="muted">Случайная заявка уходит в n8n в формате Tilda: нормализация → AI-квалификация → сделка в CRM → Telegram → таблица.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn p" onclick="run('/demo/panel/lead?kind=hot', this)">🔥 Горячая</button>
+      <button class="btn" onclick="run('/demo/panel/lead?kind=warm', this)">Тёплая</button>
+      <button class="btn" onclick="run('/demo/panel/lead?kind=cold', this)">Холодная</button>
+      <button class="btn" onclick="run('/demo/panel/lead?kind=spam', this)">Спам</button>
+      <a class="btn" href="/demo/landing" target="_blank">Заполнить форму на сайте ↗</a>
+    </div></div>
+  <div class="card"><h3 style="margin-top:0">2. Отчёт руководителю</h3>
+    <p class="muted">По расписанию в 09:00. Кнопка запускает ту же схему сейчас: сводка за вчера и график за неделю в чат «Руководитель».</p>
+    <button class="btn p" onclick="run('/demo/panel/run/report-now', this)">📊 Отправить отчёт</button></div>
+  <div class="card"><h3 style="margin-top:0">3. Брошенная оплата</h3>
+    <p class="muted">Заказ в формате WooCommerce. Если его не оплатить, через заданное время уйдёт письмо клиенту и сообщение менеджеру.</p>
+    <button class="btn p" onclick="run('/demo/panel/order', this)">🛒 Создать заказ без оплаты</button> <a class="btn" href="/crm/orders">Заказы</a></div>
+  <div class="card"><h3 style="margin-top:0">4. Мониторинг сайта и SSL</h3>
+    <p class="muted">Каждые 5 минут. «Уроните» платформу уроков и запустите проверку — в «Тех. алерты» придёт сообщение, после подъёма — второе.</p>
+    <button class="btn" onclick="run('/demo/panel/lms', this, true)">{{ '✅ Поднять платформу' if lms_down else '💥 Уронить платформу' }}</button>
+    <button class="btn p" onclick="run('/demo/panel/run/monitor-now', this)">🩺 Проверить сейчас</button></div>
+</div>
+<pre id="out" class="card" style="margin-top:16px;white-space:pre-wrap;font:12.5px ui-monospace,monospace;min-height:80px">Результат появится здесь</pre>
+{% endblock %}
+{% block scripts %}
+<script>
+async function run(url, btn, reload){
+  btn.disabled = true; const t = btn.textContent; btn.textContent = '…';
+  const r = await fetch(url, {method:'POST'}); const j = await r.json();
+  document.getElementById('out').textContent = JSON.stringify(j, null, 2);
+  btn.disabled = false; btn.textContent = t; if (reload) location.reload();
+}
+</script>
+{% endblock %}

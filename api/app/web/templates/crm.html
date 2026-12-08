@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Сделки{% endblock %}
+{% block main %}
+<div class="top">
+  <h1>Сделки</h1>
+  <span class="muted">последние 14 дней · сделки создаёт n8n</span>
+  <div class="sp"></div>
+  <form method="get" style="display:flex;gap:8px">
+    <input name="q" value="{{ q }}" placeholder="Имя, телефон, e-mail" style="width:220px">
+    <select name="temp" onchange="this.form.submit()">
+      <option value="">Все оценки</option>
+      {% for k, v in TEMPERATURES.items() %}<option value="{{ k }}" {{ 'selected' if temp==k }}>{{ v }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<div class="stats">
+  <div class="card stat"><b>{{ stats.today }}</b><span>заявок сегодня</span></div>
+  <div class="card stat"><b style="color:var(--hot)">{{ stats.hot }}</b><span>горячих ждут звонка</span></div>
+  <div class="card stat"><b>{{ stats.paid_week|money }}</b><span>оплачено за 7 дней</span></div>
+  <div class="card stat"><b>{{ stats.total }}</b><span>сделок в воронке</span></div>
+</div>
+<div class="board">
+{% for key, title in STAGES %}
+  <div class="col">
+    <h3>{{ title }} <small>{{ columns[key]|length }} · {{ totals[key]|money }}</small></h3>
+    {% for d in columns[key][:30] %}
+    <a class="deal" href="/crm/deals/{{ d.id }}">
+      <div class="n"><span>{{ d.name or 'Без имени' }}</span><span class="badge t-{{ d.temperature }}">{% if d.temperature=='hot' %}🔥 {% endif %}{{ d.score }}</span></div>
+      <div class="c">{{ d.course or 'курс не выбран' }}</div>
+      <div class="m"><span class="badge src">{{ d.source }}</span><span>{{ d.created_at|ago }}</span>{% if d.manager %}<span>· {{ d.manager.split(' ')[0] }}</span>{% endif %}{% if d.repeat_count %}<span title="повторные заявки">· ↻{{ d.repeat_count }}</span>{% endif %}</div>
+    </a>
+    {% endfor %}
+    {% if columns[key]|length > 30 %}<div class="muted" style="text-align:center;font-size:12px">ещё {{ columns[key]|length - 30 }}</div>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script>setTimeout(()=>location.reload(), 15000)</script>{% endblock %}

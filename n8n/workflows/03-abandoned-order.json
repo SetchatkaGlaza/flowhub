@@ -1,0 +1,396 @@
+{
+  "name": "3. Брошенная оплата: напоминание через час",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Брошенная оплата\nМагазин (WooCommerce, GetCourse, Tilda) присылает «заказ создан». Ждём `CART_WAIT_MINUTES` минут (по умолчанию 60). Если оплаты нет — письмо клиенту со ссылкой на оплату и рассрочкой, отметка в CRM и сообщение менеджеру. Ожидание хранится в базе n8n: перезапуск сервера его не сбивает.",
+        "height": 200,
+        "width": 1900,
+        "color": 5
+      },
+      "id": "b6e9060d-d419-5724-b1f1-fec1dd1bd5cd",
+      "name": "Заметка",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b66f6dfa-bdfd-5bb6-81be-794026d9037b",
+      "name": "Заказ создан",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        360
+      ],
+      "webhookId": "307cf2b2-ed11-5813-bad2-32d9bd7a97fa"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Формат вебхука WooCommerce «Order created». Для GetCourse/Tilda поменяйте только этот узел.\nconst o = $json.body ?? $json;\nconst b = o.billing ?? {};\nreturn { json: {\n  external_id: `wc-${o.id}`,\n  number: String(o.number ?? o.id ?? ''),\n  name: [b.first_name, b.last_name].filter(Boolean).join(' ') || 'Покупатель',\n  email: b.email ?? '',\n  phone: b.phone ?? '',\n  course: o.line_items?.[0]?.name ?? '',\n  amount: Math.round(Number(o.total ?? 0)),\n  status: o.status === 'processing' || o.status === 'completed' ? 'paid' : 'pending',\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "19e039ab-edc7-5d76-b848-989a7fe2e94f",
+      "name": "Заказ из WooCommerce",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLOWHUB_API }}/api/orders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "1f3e2efa-7ea3-5787-8b93-c046e08685b1",
+      "name": "Заказ в CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        360
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, order_id: $json.id, number: $json.number, pay_url: $json.pay_url } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "d56b7232-c76e-557e-b8ad-7d1919f48b0e",
+      "name": "Ответ магазину",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Number($env.CART_WAIT_MINUTES) || 60 }}",
+        "unit": "minutes"
+      },
+      "id": "3a926591-98f3-5fac-9521-c498abdd429e",
+      "name": "Ждём оплату",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        360
+      ],
+      "webhookId": "71531a53-c7e0-58c9-a9cb-1bc5e364e5d5"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FLOWHUB_API }}/api/orders/{{ $('Заказ в CRM').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a3938a67-816e-5054-94c6-0479334fb9d9",
+      "name": "Статус заказа",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        360
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "99d6e94e-5ca1-5069-9330-3caa0195d084",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3eda1e78-4bf0-5788-8e95-a7846836bc75",
+      "name": "Не оплачен?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Школа «Маяк» <hello@mayak-school.ru>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.name.split(' ')[0] }}, место на курсе «{{ $json.course }}» ещё за вами",
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a\">\n<div style=\"background:#0b1d3a;color:#fff;padding:22px 26px;border-radius:14px 14px 0 0;font-size:20px;font-weight:bold\">🗼 Онлайн-школа «Маяк»</div>\n<div style=\"border:1px solid #e2e8f0;border-top:0;padding:24px 26px;border-radius:0 0 14px 14px\">\n<p style=\"font-size:17px\">{{ $json.name.split(' ')[0] || 'Здравствуйте' }}, вы оформили заказ, но не завершили оплату.</p>\n<p>Место на курсе <b>«{{ $json.course }}»</b> пока за вами. Старт ближайшего потока скоро — успейте присоединиться.</p>\n<p style=\"font-size:22px;font-weight:bold;margin:18px 0\">{{ $json.amount.toLocaleString('ru-RU') }} ₽ <span style=\"font-size:14px;font-weight:normal;color:#64748b\">или от {{ Math.round($json.amount / 12).toLocaleString('ru-RU') }} ₽ в месяц в рассрочку 0%</span></p>\n<a href=\"{{ $json.pay_url }}\" style=\"display:inline-block;background:#ffb020;color:#0f172a;text-decoration:none;font-weight:bold;padding:13px 26px;border-radius:10px\">Завершить оплату</a>\n<p style=\"color:#64748b;font-size:13px;margin-top:22px\">Если остались вопросы — просто ответьте на это письмо, менеджер перезвонит. Заказ {{ $json.number }}.</p>\n</div></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "0ab4ebe8-8058-5640-8b52-56e2caa3d6cd",
+      "name": "Письмо клиенту",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1560,
+        260
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "cred-smtp",
+          "name": "Почта (SMTP)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLOWHUB_API }}/api/orders/{{ $('Статус заказа').item.json.id }}/reminded",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "0e06369d-0d5c-572a-9147-1c34f62ac7fb",
+      "name": "Отметка в CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        260
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TG_SALES_CHAT }}",
+        "text": "=🛒 <b>Заказ {{ $json.number }} не оплачен</b>\n👤 {{ $json.name }} · {{ $json.phone.length === 12 ? '+7 ' + $json.phone.slice(2, 5) + ' ' + $json.phone.slice(5, 8) + '-' + $json.phone.slice(8, 10) + '-' + $json.phone.slice(10) : ($json.phone || $json.email) }}\n🎓 {{ $json.course }} · {{ $json.amount.toLocaleString('ru-RU') }} ₽\n✉️ Напоминание с рассрочкой отправлено. Позвоните, пока клиент тёплый.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        },
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Открыть в CRM",
+                    "additionalFields": {
+                      "url": "={{ $env.FLOWHUB_PUBLIC_URL }}/crm/deals/{{ $json.deal_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "7d1eb773-565d-5461-ad44-612a8c9b1c3d",
+      "name": "Менеджеру: позвонить",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2000,
+        260
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "f739c593-0ec0-52c1-a552-793f7a4eff36",
+      "name": "Оплачен — ничего не делаем",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "Заказ создан": {
+      "main": [
+        [
+          {
+            "node": "Заказ из WooCommerce",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Заказ из WooCommerce": {
+      "main": [
+        [
+          {
+            "node": "Заказ в CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Заказ в CRM": {
+      "main": [
+        [
+          {
+            "node": "Ответ магазину",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ответ магазину": {
+      "main": [
+        [
+          {
+            "node": "Ждём оплату",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ждём оплату": {
+      "main": [
+        [
+          {
+            "node": "Статус заказа",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Статус заказа": {
+      "main": [
+        [
+          {
+            "node": "Не оплачен?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Не оплачен?": {
+      "main": [
+        [
+          {
+            "node": "Письмо клиенту",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Оплачен — ничего не делаем",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Письмо клиенту": {
+      "main": [
+        [
+          {
+            "node": "Отметка в CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Отметка в CRM": {
+      "main": [
+        [
+          {
+            "node": "Менеджеру: позвонить",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "abandoned-order"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "оплаты"
+    }
+  ]
+}

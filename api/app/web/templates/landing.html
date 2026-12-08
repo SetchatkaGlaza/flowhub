@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Онлайн-школа «Маяк» — профессии в IT</title>
+<style>
+@font-face{font-family:Manrope;src:url(/static/fonts/Manrope-Regular.ttf);font-weight:400}
+@font-face{font-family:Manrope;src:url(/static/fonts/Manrope-Bold.ttf);font-weight:700 800}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Manrope,system-ui,sans-serif;color:#0f172a;background:#fff}
+.w{max-width:1120px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.lg{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}.lg i{width:36px;height:36px;border-radius:10px;background:#ffb020;display:grid;place-items:center;font-style:normal}
+.hero{background:radial-gradient(circle at 80% 20%,#fff3d6,transparent 50%),linear-gradient(180deg,#0b1d3a,#13305e);color:#fff;border-radius:28px;padding:56px;display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}
+.hero h1{font-size:46px;line-height:1.08;margin:0 0 16px;font-weight:800}.hero p{color:#c9d6ee;font-size:18px;margin:0 0 22px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:6px 12px;font-size:14px}
+form.lead{background:#fff;color:#0f172a;border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+form.lead h3{margin:0 0 4px;font-size:20px}form.lead p{color:#64748b;font-size:14px;margin:0 0 14px}
+form.lead input,form.lead select,form.lead textarea{width:100%;font:15px Manrope;border:1px solid #dbe2ec;border-radius:12px;padding:11px 13px;margin-bottom:10px}
+form.lead button{width:100%;background:#ffb020;border:0;border-radius:12px;padding:13px;font:800 16px Manrope;cursor:pointer;color:#0f172a}
+.done{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px;margin-top:10px;font-size:14px;display:none}
+h2{font-size:32px;margin:56px 0 20px}
+.courses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.c{border:1px solid #e2e8f0;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.c b{font-size:19px}.c .pr{font-size:22px;font-weight:800}.c small{color:#64748b}
+.c button{margin-top:auto;border:1px solid #0b1d3a;background:#fff;border-radius:12px;padding:10px;font:700 15px Manrope;cursor:pointer}
+.c button:hover{background:#0b1d3a;color:#fff}
+footer{color:#94a3b8;font-size:13px;padding:40px 0}
+dialog{border:0;border-radius:20px;padding:24px;width:380px}dialog::backdrop{background:rgba(10,20,40,.5)}
+dialog input{width:100%;font:15px Manrope;border:1px solid #dbe2ec;border-radius:12px;padding:11px 13px;margin-bottom:10px}
+@media(max-width:860px){.hero{grid-template-columns:1fr;padding:28px}.hero h1{font-size:32px}.courses{grid-template-columns:1fr}}
+</style></head>
+<body>
+<div class="w">
+<header><div class="lg"><i>🗼</i>Маяк<span style="font-weight:400;color:#64748b;font-size:15px">онлайн-школа профессий</span></div><a href="#courses" style="color:#0f172a;font-weight:700">Курсы</a></header>
+<section class="hero">
+  <div>
+    <h1>Новая профессия в IT за 4–9 месяцев</h1>
+    <p>Живые вебинары, проверка домашних заданий наставником, проекты в портфолио и помощь с трудоустройством.</p>
+    <div class="chips"><span>Рассрочка 0% на 12 месяцев</span><span>Налоговый вычет 13%</span><span>Старт 15 января</span></div>
+  </div>
+  <form class="lead" id="lead">
+    <h3>Получить консультацию</h3>
+    <p>Перезвоним за 15 минут и подберём курс</p>
+    <input name="name" placeholder="Имя" required>
+    <input name="phone" placeholder="Телефон" inputmode="tel">
+    <input name="email" placeholder="E-mail" type="email">
+    <select name="course">{% for c in courses %}<option>{{ c.title }}</option>{% endfor %}</select>
+    <textarea name="comment" rows="2" placeholder="Вопрос или пожелание"></textarea>
+    <button>Оставить заявку</button>
+    <div class="done" id="done"></div>
+  </form>
+</section>
+<h2 id="courses">Курсы</h2>
+<div class="courses">
+{% for c in courses %}
+  <div class="c"><b>{{ c.title }}</b><small>{{ c.months }} мес · старт {{ c.start }}</small>
+    <div class="pr">{{ "{:,}".format(c.price).replace(",", " ") }} ₽</div><small>или от {{ "{:,}".format((c.price/12)|round|int).replace(",", " ") }} ₽/мес</small>
+    <button onclick="buy('{{ c.title }}')">Купить курс</button></div>
+{% endfor %}
+</div>
+<footer>Демо-сайт вымышленной школы для проекта FlowHub. Заявки уходят вебхуком в n8n в формате Tilda, заказы — в формате WooCommerce.</footer>
+</div>
+<dialog id="dlg"><form id="buyf" method="dialog">
+  <h3 style="margin:0 0 4px">Оформление заказа</h3><p id="bc" style="color:#64748b;margin:0 0 12px"></p>
+  <input name="name" placeholder="Имя и фамилия" required><input name="email" placeholder="E-mail" type="email" required><input name="phone" placeholder="Телефон">
+  <button style="width:100%;background:#ffb020;border:0;border-radius:12px;padding:12px;font:800 15px Manrope;cursor:pointer">Перейти к оплате</button>
+</form></dialog>
+<script>
+const p = new URLSearchParams(location.search);
+document.getElementById('lead').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  ['utm_source','utm_medium','utm_campaign'].forEach(k => f[k] = p.get(k) || '');
+  const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Отправляем…';
+  const r = await fetch('/demo/submit', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(f)});
+  const j = await r.json(); const d = document.getElementById('done'); d.style.display = 'block';
+  d.textContent = j.ok ? `Спасибо! Заявка принята, менеджер скоро свяжется. (ответ за ${j.ms} мс)` : 'Не получилось отправить: ' + (j.error || j.message || j.status);
+  btn.disabled = false; btn.textContent = 'Оставить заявку'; if (j.ok) e.target.reset();
+});
+let course = '';
+function buy(c){ course = c; document.getElementById('bc').textContent = c; document.getElementById('dlg').showModal(); }
+document.getElementById('buyf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target)); f.course = course;
+  const r = await fetch('/demo/buy', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(f)});
+  const j = await r.json();
+  if (j.pay_url) location.href = j.pay_url.replace(/^https?:\/\/[^/]+/, ''); else alert('Не получилось: ' + (j.error || j.status));
+});
+</script>
+</body></html>

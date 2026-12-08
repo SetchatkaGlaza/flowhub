@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Таблица{% endblock %}
+{% block main %}
+<div class="sheetbar">
+  <span class="ic">▦</span>
+  <div><b style="font:600 16px Arial">Заявки школы «{{ settings().school_name }}»</b><br><small class="muted" style="font-family:Arial">Демо вместо Google Таблицы: те же строки n8n пишет в Google Sheets, если задан GOOGLE_SHEET_ID</small></div>
+  <div class="sp" style="flex:1"></div><span class="muted" style="font-family:Arial">{{ rows|length }} строк</span>
+</div>
+<div class="sheet" style="max-height:calc(100vh - 150px)">
+<table>
+  <tr><th class="rn"></th>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for r in rows %}
+  <tr class="{{ 'new' if loop.revindex <= 3 }}"><td class="rn">{{ loop.index + 1 }}</td>{% for c in cols %}<td title="{{ r.values.get(c, '') }}">{{ r.values.get(c, '') }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+</div>
+<div class="tabs">{% for s in sheets %}<a href="?name={{ s }}" class="{{ 'on' if s==name }}">{{ s }}</a>{% endfor %}</div>
+<script>const t=document.querySelector('.sheet');t.scrollTop=t.scrollHeight</script>
+{% endblock %}

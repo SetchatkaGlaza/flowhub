@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}FlowHub{% endblock %} · школа «{{ settings().school_name }}»</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 16h6l3-6 3 12 2-6h2' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="app">
+  <nav class="side">
+    <div class="logo"><i><svg width="20" height="20" viewBox="0 0 32 32"><path d="M5 16h7l4-8 4 16 3-8h4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+      <div>FlowHub<small>школа «{{ settings().school_name }}»</small></div></div>
+    <div class="sep">CRM</div>
+    <a href="/crm" class="{{ 'on' if nav=='crm' }}">📋 Сделки</a>
+    <a href="/crm/orders" class="{{ 'on' if nav=='orders' }}">🛒 Заказы</a>
+    <div class="sep">Куда пишет n8n</div>
+    <a href="/demo/telegram" class="{{ 'on' if nav=='telegram' }}">✈️ Telegram <span class="muted" style="font-size:11px">демо</span></a>
+    <a href="/crm/sheet" class="{{ 'on' if nav=='sheet' }}">📗 Таблица <span class="muted" style="font-size:11px">демо</span></a>
+    <a href="/crm/mail" class="{{ 'on' if nav=='mail' }}">✉️ Почта <span class="muted" style="font-size:11px">демо</span></a>
+    <div class="sep">Демо</div>
+    <a href="/crm/panel" class="{{ 'on' if nav=='panel' }}">🎛 Пульт</a>
+    <a href="/demo/landing" target="_blank">🌐 Сайт школы ↗</a>
+    <a href="{{ settings().n8n_url }}" target="_blank">⚙️ n8n ↗</a>
+    <div class="foot">Вымышленная компания.<br><a href="/logout" style="color:#9ca3c7">Выйти</a></div>
+  </nav>
+  <main class="main">{% block main %}{% endblock %}</main>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

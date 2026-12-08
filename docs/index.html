@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowHub — автоматизация заявок на n8n: сайт → AI → CRM → Telegram</title>
+<meta name="description" content="Кейс: заявка с Tilda за 3 секунды становится сделкой в CRM с AI-оценкой и карточкой в Telegram. Готовые схемы n8n, сервис на Python, Docker.">
+<meta property="og:title" content="FlowHub — автоматизация заявок на n8n">
+<meta property="og:description" content="Форма → AI-оценка → сделка в CRM → Telegram с кнопками → Google Таблица. Плюс отчёт, брошенная оплата и мониторинг.">
+<meta property="og:image" content="github/social-preview.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 16h6l3-6 3 12 2-6h2' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+@font-face{font-family:M;font-weight:400;font-display:swap;src:url(assets/fonts/Manrope-Regular.ttf)}
+@font-face{font-family:M;font-weight:700;font-display:swap;src:url(assets/fonts/Manrope-Bold.ttf)}
+@font-face{font-family:M;font-weight:800;font-display:swap;src:url(assets/fonts/Manrope-ExtraBold.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--tx:#0f172a;--mut:#55607a;--line:#e3e6f0;--acc:#4f46e5;--cy:#22d3ee;--pk:#ea4b71;--bg:#f6f7fc}
+html{scroll-behavior:smooth}
+body{font:400 17px/1.6 M,system-ui,sans-serif;color:var(--tx);background:var(--bg);-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:var(--acc)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.gt{background:linear-gradient(90deg,var(--cy),#6366f1 55%,var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kick{font:800 13px M;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+h1{font:800 clamp(36px,5.4vw,62px)/1.05 M;letter-spacing:-.03em}
+h2{font:800 clamp(28px,3.6vw,42px)/1.12 M;letter-spacing:-.025em;margin:10px 0 16px}
+h3{font:800 21px/1.3 M;margin-bottom:6px}
+.lead{font-size:19px;color:var(--mut);max-width:760px}
+section{padding:92px 0}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{padding:7px 14px;border-radius:99px;font:700 14.5px M;background:#fff;border:1px solid var(--line)}
+/* hero */
+.hero{background:#0a0b1a;color:#f5f6ff;position:relative;overflow:hidden;padding:0 0 90px}
+.hero:before{content:'';position:absolute;inset:0;background:
+  radial-gradient(820px 560px at 100% -10%,rgba(99,102,241,.45),transparent 70%),
+  radial-gradient(640px 480px at -10% 110%,rgba(34,211,238,.22),transparent 70%),
+  radial-gradient(560px 420px at 60% 120%,rgba(234,75,113,.25),transparent 70%)}
+.hero>*{position:relative}
+nav{display:flex;align-items:center;justify-content:space-between;padding:26px 0 70px}
+.brand{display:flex;align-items:center;gap:12px;font:800 21px M;color:#fff;text-decoration:none}
+.logo{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#6366f1,#22d3ee)}
+nav .links{display:flex;gap:24px;font:700 15px M}
+nav .links a{color:#c7cae6;text-decoration:none}
+nav .links a:hover{color:#fff}
+.hero-grid{display:grid;grid-template-columns:1.02fr 1fr;gap:48px;align-items:center}
+.hero .lead{color:#c7cae6;margin:22px 0 28px}
+.hero .chip{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.15);color:#eef0ff}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:12px;font:800 16px M;text-decoration:none}
+.btn.pri{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;box-shadow:0 10px 30px rgba(79,70,229,.45)}
+.btn.sec{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18)}
+.shot{position:relative}
+.win{border-radius:14px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 30px 80px rgba(30,41,90,.18)}
+.hero .win{border-color:rgba(255,255,255,.16);box-shadow:0 40px 100px rgba(0,0,0,.55),0 0 80px rgba(99,102,241,.25)}
+.bar{height:30px;display:flex;align-items:center;gap:7px;padding:0 13px;background:#f1f3f9;border-bottom:1px solid var(--line)}
+.bar i{width:10px;height:10px;border-radius:50%;background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}
+.bar span{margin-left:12px;font:700 12px M;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.float{position:absolute;right:-18px;bottom:-110px;width:58%;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25)}
+/* timeline */
+.timeline{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:40px}
+.step{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 20px;position:relative}
+.step b{display:block;font:800 30px M;letter-spacing:-.02em}
+.step small{display:block;font:700 13px M;color:var(--acc);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.step p{font-size:15px;color:var(--mut);margin-top:6px}
+.step:not(:last-child):after{content:'→';position:absolute;right:-13px;top:50%;transform:translateY(-50%);font:800 18px M;color:#6366f1;z-index:1}
+/* workflows */
+.wf{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:40px}
+.wf .item{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.wf .item img{border-bottom:1px solid var(--line)}
+.wf .item div{padding:22px 24px 26px}
+.wf .item p{color:var(--mut);font-size:15.5px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#eef0ff;color:var(--acc);font:800 14px M;margin-right:8px;vertical-align:2px}
+.wide{grid-column:1/-1}
+/* split */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.ticks{list-style:none;display:grid;gap:14px;margin-top:22px}
+.ticks li{display:flex;gap:12px;font-size:17px;color:#334155}
+.ticks li:before{content:'';flex:none;width:20px;height:20px;margin-top:4px;border-radius:6px;background:linear-gradient(135deg,var(--cy),#6366f1 55%,var(--pk))}
+.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;margin-top:28px;font-size:15.5px;background:#fff;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+th,td{padding:14px 18px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f3f4fb;font:800 14px M}
+tr:last-child td{border-bottom:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:36px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 24px}
+.card p{color:var(--mut);font-size:15.5px}
+code{font:600 14px ui-monospace,Menlo,monospace;background:#eef0ff;padding:2px 6px;border-radius:6px;color:#3730a3}
+pre{background:#0f1222;color:#e5e7ff;border-radius:16px;padding:22px 24px;font:500 14.5px/1.7 ui-monospace,Menlo,monospace;overflow:auto;margin-top:24px}
+pre .c{color:#7d84b3}
+footer{padding:46px 0;color:var(--mut);font-size:14.5px;border-top:1px solid var(--line)}
+@media (max-width:900px){
+  .hero-grid,.split,.wf{grid-template-columns:1fr}
+  .timeline{grid-template-columns:repeat(2,minmax(0,1fr))}.step:after{display:none}.step{padding:18px 16px}.step b{font-size:22px}
+  .grid3{grid-template-columns:1fr}
+  nav .links{display:none}
+  .float{position:relative;right:auto;bottom:auto;width:80%;margin:-60px 0 0 auto}
+  section{padding:64px 0}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#"><span class="logo"><svg width="22" height="22" viewBox="0 0 32 32"><path d="M5 16h7l4-8 4 16 3-8h4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Flow<span class="gt">Hub</span></span></a>
+      <div class="links"><a href="#speed">3 секунды</a><a href="#workflows">Схемы</a><a href="#telegram">Telegram</a><a href="#python">n8n + Python</a><a href="#start">Запуск</a></div>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <div class="kick" style="color:#7dd3fc">Кейс · автоматизация на n8n</div>
+        <h1 style="margin-top:14px">Заявка с сайта <span class="gt">за 3 секунды</span> — сделка в CRM и карточка в Telegram</h1>
+        <p class="lead">Онлайн-школа «Маяк» получает заявки с Tilda, квиза и VK. Раньше менеджер переносил их в CRM руками и не знал, кому звонить первым. Теперь n8n делает всё сам: проверяет дубли, просит нейросеть оценить заявку, создаёт сделку и присылает менеджеру карточку с кнопками.</p>
+        <div class="chips"><span class="chip">n8n + PostgreSQL</span><span class="chip">AI-квалификация</span><span class="chip">Telegram с кнопками</span><span class="chip">Google Таблицы</span><span class="chip">amoCRM / Битрикс24</span></div>
+        <div class="btns"><a class="btn pri" href="#workflows">Посмотреть схемы</a><a class="btn sec" href="https://github.com/SetchatkaGlaza/flowhub">Код на GitHub</a></div>
+      </div>
+      <div class="shot">
+        <div class="win"><div class="bar"><i></i><i></i><i></i><span>n8n · запуск схемы заявок: все узлы зелёные</span></div><img src="screenshots/n8n-run-lead.webp" alt="Запуск схемы заявок в n8n"></div>
+        <div class="float"><img src="screenshots/telegram-card.webp" alt="Карточка заявки в Telegram"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="speed">
+  <div class="wrap">
+    <div class="kick">Что происходит после «Отправить»</div>
+    <h2>От формы до менеджера — быстрее, чем клиент закроет вкладку</h2>
+    <p class="lead">Замеры на демо-стенде: форма получает ответ за 70–190 мс, вся схема проходит за 0,2–1,5 с. С настоящей нейросетью добавляется время её ответа — обычно 1–2 секунды.</p>
+    <div class="timeline">
+      <div class="step"><small>0 с</small><b>Форма</b><p>Tilda, сайт, квиз или VK отправляет заявку на вебхук n8n</p></div>
+      <div class="step"><small>0,1 с</small><b>Проверка</b><p>Телефон в формат +7, дубль за 30 дней — дописываем в старую сделку</p></div>
+      <div class="step"><small>~1 с</small><b>AI-оценка</b><p>Горячая / тёплая / холодная / спам, балл, сводка и следующий шаг</p></div>
+      <div class="step"><small>+0,1 с</small><b>Сделка</b><p>В CRM с историей, UTM и ссылкой на запуск в n8n</p></div>
+      <div class="step"><small>+0,1 с</small><b>Telegram</b><p>Карточка с кнопками в чат продаж и строка в Google Таблицу</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="workflows" class="alt">
+  <div class="wrap">
+    <div class="kick">Шесть схем в n8n</div>
+    <h2>Вся логика — наглядными схемами с подписями</h2>
+    <p class="lead">Владелец открывает n8n и видит процесс целиком: цветные блоки с пояснениями, что делает каждый и что в нём можно поменять. Текст сообщения, условие или расписание правятся без программиста.</p>
+    <div class="wf">
+      <div class="item wide"><img src="screenshots/n8n-lead-machine.webp" alt="Схема заявок"><div><h3><span class="num">1</span>Заявки: сайт → AI → CRM → Telegram → таблица</h3><p>24 узла в пяти блоках: приём и нормализация, дубли, AI-квалификация, сделка и карточка менеджеру по оценке, строка в Google Таблицу. Если нейросеть не ответила — заявка всё равно попадёт в CRM.</p></div></div>
+      <div class="item"><img src="screenshots/n8n-daily-report.webp" alt="Отчёт"><div><h3><span class="num">2</span>Отчёт руководителю в 09:00</h3><p>Цифры за вчера и график за неделю считает Python, n8n отправляет фото с подписью в Telegram. Есть кнопка «отправить сейчас».</p></div></div>
+      <div class="item"><img src="screenshots/n8n-abandoned-order.webp" alt="Брошенная оплата"><div><h3><span class="num">3</span>Брошенная оплата</h3><p>Заказ из магазина ждёт час. Не оплачен — письмо клиенту с суммой в рассрочку и задача менеджеру позвонить.</p></div></div>
+      <div class="item"><img src="screenshots/n8n-site-monitor.webp" alt="Мониторинг"><div><h3><span class="num">4</span>Мониторинг сайта и SSL</h3><p>Каждые 5 минут. Алерт только при смене статуса: «не открывается» и «снова работает, простой 12 мин». Сертификат — за 14 дней до конца.</p></div></div>
+      <div class="item"><img src="screenshots/n8n-manager-buttons.webp" alt="Кнопки"><div><h3><span class="num">5</span>Кнопки менеджера</h3><p>«Беру в работу», «Отказ», «Спам» обновляют сделку и перерисовывают карточку. Второй менеджер увидит «уже взял коллега». Плюс схема 0 — ошибки любой схемы в тех. чат.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="telegram">
+  <div class="wrap split">
+    <div>
+      <div class="kick">Telegram</div>
+      <h2>Менеджер видит, кому звонить первым</h2>
+      <ul class="ticks">
+        <li><span><b>Горячие и тёплые</b> приходят в чат продаж карточкой: курс, сумма, AI-сводка и следующий шаг</span></li>
+        <li><span><b>«Беру в работу»</b> ставит менеджера в сделку и фиксирует время реакции — оно попадает в утренний отчёт</span></li>
+        <li><span><b>Холодные</b> — только в CRM и таблицу, <b>спам</b> — никому</span></li>
+        <li><span><b>Повторная заявка</b> не создаёт новую сделку: менеджер получает короткое «клиент написал ещё раз»</span></li>
+      </ul>
+    </div>
+    <div class="win"><div class="bar"><i></i><i></i><i></i><span>Telegram · Продажи «Маяк»</span></div><img src="screenshots/telegram-sales.webp" alt="Чат продаж"></div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap split">
+    <div class="win"><div class="bar"><i></i><i></i><i></i><span>CRM · сделка №184</span></div><img src="screenshots/crm-deal.webp" alt="Сделка с AI-оценкой"></div>
+    <div>
+      <div class="kick">AI-квалификация</div>
+      <h2>Нейросеть оценивает, но не видит персональные данные</h2>
+      <p class="lead">Модель получает имя, курс, текст заявки, источник и только признак «телефон есть / e-mail есть». Сам телефон и e-mail остаются в вашей базе — это проще согласовать с 152-ФЗ.</p>
+      <div class="chips" style="margin-top:22px"><span class="chip">GPT, DeepSeek, своя модель</span><span class="chip">ответ строго в JSON</span><span class="chip">оценка по умолчанию, если модель молчит</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <div class="kick">Руководителю</div>
+      <h2>Цифры в 09:00, без входа в CRM</h2>
+      <ul class="ticks">
+        <li><span>Заявки за вчера по оценкам и источникам, сравнение с позавчера</span></li>
+        <li><span>Медиана времени «заявка → взяли в работу»</span></li>
+        <li><span>Оплаты, неоплаченные заказы, итог за 7 дней</span></li>
+        <li><span>График за неделю: столбцы заявок и линия оплат</span></li>
+      </ul>
+    </div>
+    <div class="win" style="max-width:520px;margin:0 auto"><div class="bar"><i></i><i></i><i></i><span>Telegram · Руководитель</span></div><img src="screenshots/telegram-report-card.webp" alt="Отчёт с графиком"></div>
+  </div>
+</section>
+
+<section id="python" class="alt">
+  <div class="wrap">
+    <div class="kick">n8n + Python</div>
+    <h2>Каждая задача там, где ей удобнее</h2>
+    <p class="lead">В n8n — то, что владелец захочет менять сам. В небольшом сервисе на FastAPI — то, что в узлах n8n получается громоздким и плохо тестируется.</p>
+    <table>
+      <tr><th style="width:50%">В n8n (видно и правится на схеме)</th><th>В Python (FastAPI, 33 автотеста)</th></tr>
+      <tr><td>Порядок шагов, условия, ветки по оценке</td><td>Поиск дублей по нормализованному телефону и e-mail</td></tr>
+      <tr><td>Тексты сообщений и писем, кнопки</td><td>Агрегаты для отчёта и график (matplotlib)</td></tr>
+      <tr><td>Расписания, ожидание оплаты, повторные попытки</td><td>Проверка срока SSL-сертификата</td></tr>
+      <tr><td>Подключения: Telegram, нейросеть, почта, таблицы, CRM</td><td>Сделки, заказы и история (PostgreSQL)</td></tr>
+    </table>
+    <div class="grid3">
+      <div class="card"><h3>Своя CRM или ваша</h3><p>Мини-CRM с воронкой в комплекте. Для amoCRM и Битрикс24 — готовые варианты схемы: те же шаги, другие узлы.</p></div>
+      <div class="card"><h3>Демо без ключей</h3><p>Двойники Telegram, нейросети, почты и таблицы отвечают как настоящие. Вписали токен в .env — пошло в настоящий сервис.</p></div>
+      <div class="card"><h3>На вашем сервере</h3><p>n8n self-hosted: без оплаты за каждую операцию, как в Make или Zapier. Данные клиентов не уходят третьим лицам.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <div class="kick">Брошенная оплата и мониторинг</div>
+      <h2>Деньги не теряются ни на оплате, ни на упавшем сайте</h2>
+      <p class="lead">Клиент оформил заказ и ушёл — через час он получает письмо с суммой и рассрочкой, а менеджер задачу позвонить. Упала платформа уроков — тех. чат узнаёт об этом раньше учеников.</p>
+    </div>
+    <div class="win"><div class="bar"><i></i><i></i><i></i><span>Почта · письмо о неоплаченном заказе</span></div><img src="screenshots/mail.webp" alt="Письмо клиенту"></div>
+  </div>
+</section>
+
+<section id="start" class="alt">
+  <div class="wrap">
+    <div class="kick">Запуск</div>
+    <h2>Одна команда — и всё работает</h2>
+    <p class="lead">Docker Compose поднимает PostgreSQL, n8n и CRM, а одноразовый сервис настройки создаёт владельца n8n, учётки, импортирует и включает схемы.</p>
+<pre><span class="c"># 2 ГБ памяти, Docker с Compose v2</span>
+cp .env.example .env          <span class="c"># ключи шифрования, пароли</span>
+docker compose up -d
+docker compose logs -f setup  <span class="c"># «готово: 6 схем»</span>
+
+<span class="c"># CRM и демо-Telegram:  http://localhost:8000</span>
+<span class="c"># n8n:                  http://localhost:5678</span></pre>
+    <div class="chips" style="margin-top:28px"><span class="chip">n8n 2.49</span><span class="chip">PostgreSQL 17</span><span class="chip">Python 3.12 + FastAPI</span><span class="chip">Docker</span><span class="chip">OpenAI-совместимый API</span><span class="chip">Telegram Bot API</span><span class="chip">Google Sheets</span><span class="chip">amoCRM</span><span class="chip">Битрикс24</span><span class="chip">CI на GitHub Actions</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">FlowHub · MIT · «Маяк» — вымышленная онлайн-школа, все имена и телефоны в демо сгенерированы. Код и документация: <a href="https://github.com/SetchatkaGlaza/flowhub">github.com/SetchatkaGlaza/flowhub</a></div>
+</footer>
+
+</body>
+</html>

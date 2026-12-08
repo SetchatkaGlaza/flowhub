@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Telegram{% endblock %}
+{% block head %}
+<style>
+.main{padding:0}
+.tg{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;font-family:Manrope,system-ui,sans-serif}
+.chats{background:#fff;border-right:1px solid #e4e6eb;overflow:auto}
+.chats .hd{padding:14px 16px;font-weight:800;font-size:15px;border-bottom:1px solid #eef0f3;display:flex;justify-content:space-between;align-items:center}
+.chat{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;padding:10px 14px;color:#111;align-items:center}
+.chat:hover{background:#f4f5f7}.chat.on{background:#3390ec;color:#fff}.chat.on small{color:#e5f1ff}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px}
+.chat small{display:block;color:#707579;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane{display:flex;flex-direction:column;min-width:0;background:#c8d7b9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='%23b3c69f' fill-opacity='.55'%3E%3Ccircle cx='10' cy='10' r='3'/%3E%3Ccircle cx='50' cy='40' r='2'/%3E%3Cpath d='M60 10l6 6-6 6-6-6z'/%3E%3Cpath d='M20 50h10v3H20z'/%3E%3C/g%3E%3C/svg%3E")}
+.pane .hd{background:#fff;padding:10px 18px;border-bottom:1px solid #e4e6eb;display:flex;align-items:center;gap:12px}
+.pane .hd small{color:#707579}
+.feed{flex:1;min-height:0;overflow:auto;padding:18px 8% 24px}
+.pane,.chats{min-height:0}.tg{overflow:hidden}
+.msg{max-width:560px;margin:0 0 12px}
+.bubble{background:#fff;border-radius:14px 14px 14px 4px;padding:8px 12px 6px;box-shadow:0 1px 1px rgba(0,0,0,.12);font-size:14.5px;line-height:1.42}
+.who{color:#3390ec;font-weight:700;font-size:13px;margin-bottom:2px}.who span{color:#a0a4a8;font-weight:600;font-size:11px}
+.ph{display:block;max-width:100%;border-radius:10px;margin:4px 0 6px}
+.time{text-align:right;color:#a0a4a8;font-size:11.5px;margin-top:2px}
+.txt a{color:#3390ec}
+.txt blockquote{margin:6px 0;padding:2px 10px;border-left:3px solid #3390ec;background:#eef6ff;border-radius:4px}
+.kb{margin-top:4px}.kbr{display:flex;gap:4px;margin-top:4px}
+.kbb{flex:1;background:rgba(80,110,70,.45);color:#fff;border:0;border-radius:9px;padding:8px 10px;font:700 13.5px Manrope,sans-serif;cursor:pointer;text-align:center;backdrop-filter:blur(4px)}
+.kbb:hover{background:rgba(70,100,60,.6)}
+.toast{display:inline-block;margin-top:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:9px;padding:5px 10px;font-size:12.5px}
+.empty{background:rgba(0,0,0,.25);color:#fff;border-radius:12px;padding:8px 14px;width:max-content;margin:40px auto}
+.as{display:flex;gap:6px;align-items:center;margin-left:auto;font-size:13px;color:#707579}
+.as select{padding:5px 8px;border-radius:8px}
+</style>
+{% endblock %}
+{% block main %}
+<div class="tg">
+  <div class="chats">
+    <div class="hd">Telegram <span class="badge src">демо Bot API</span></div>
+    {% for cid, c in CHATS.items() %}
+    <a class="chat {{ 'on' if cid==chat }}" href="?chat={{ cid }}">
+      <span class="av" style="background:{{ ['#e17076','#7bc862','#65aadd'][loop.index0] }}">{{ c.title[0] if c.title[0] != '«' else c.title[1] }}</span>
+      <div><b>{{ c.title }}</b> <small>{% if last[cid] %}{{ (last[cid].text or 'Фото')|striptags|truncate(48) }}{% else %}{{ c.about }}{% endif %}</small></div>
+    </a>
+    {% endfor %}
+    <p class="muted" style="font-size:12px;padding:14px 16px">Это двойник Telegram Bot API. Узел Telegram в n8n шлёт сюда те же запросы, что и в api.telegram.org. Для боевого режима в учётке n8n меняются токен и Base URL.</p>
+  </div>
+  <div class="pane">
+    <div class="hd">
+      <span class="av" style="width:38px;height:38px;font-size:15px;background:#e17076">{{ CHATS[chat].title[0] if CHATS[chat].title[0] != '«' else CHATS[chat].title[1] }}</span>
+      <div><b>{{ CHATS[chat].title }}</b><br><small>{{ counts.get(chat, 0) }} сообщений · {{ CHATS[chat].about }}</small></div>
+      <div class="as">Нажимаю кнопки как
+        <select id="mgr">{% for m in MANAGERS %}<option value="{{ loop.index0 }}">{{ m.first_name }} {{ m.last_name }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="feed" id="feed">{% include "_tg_messages.html" %}</div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const feed = document.getElementById('feed');
+feed.scrollTop = feed.scrollHeight;
+let last = feed.innerHTML.length;
+async function refresh(){
+  const r = await fetch('/demo/telegram/messages?chat={{ chat }}');
+  const html = await r.text();
+  if (html.length !== last){
+    const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+    feed.innerHTML = html; last = html.length;
+    if (atBottom) feed.scrollTop = feed.scrollHeight;
+  }
+}
+setInterval(refresh, 2500);
+async function press(id, data, btn){
+  btn.disabled = true; btn.style.opacity=.6;
+  const r = await fetch('/demo/telegram/press', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({message_id:id, data, manager: +document.getElementById('mgr').value})});
+  const j = await r.json();
+  if (!j.ok) alert(j.error || ('n8n ответил ' + j.status));
+  setTimeout(refresh, 700); setTimeout(refresh, 1800);
+}
+</script>
+{% endblock %}

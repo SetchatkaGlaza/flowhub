@@ -1,0 +1,201 @@
+{
+  "name": "2. Ежедневный отчёт руководителю в 09:00",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Отчёт в 09:00\nСводка за вчера: заявки по оценке и источникам, время реакции менеджеров, оплаты, брошенные заказы и график за неделю. Цифры и картинку считает API на Python (matplotlib) — n8n собирает и отправляет. Кнопка на демо-пульте запускает то же самое через вебхук.",
+        "height": 200,
+        "width": 1180,
+        "color": 5
+      },
+      "id": "af82d619-f5db-5549-a6c8-1b57353ab6d2",
+      "name": "Заметка",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "23db1abb-e577-55a4-97ee-04a89c561793",
+      "name": "Каждый день в 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "report-now",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "00fb78e1-7832-57fc-a5da-21cd6a0a9f50",
+      "name": "Запуск с пульта",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        480
+      ],
+      "webhookId": "e2c8e03a-48f8-5391-b0d3-db2fb3f2f0df"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FLOWHUB_API }}/api/reports/daily",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "301bc2bb-bf1e-5e40-9799-28a22c8c55dc",
+      "name": "Цифры за вчера",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        380
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FLOWHUB_API }}{{ $json.chart_path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "4eaa33a3-e6b9-5dd1-8c66-a4b64aa38ad3",
+      "name": "График за неделю",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        380
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-flowhub-api",
+          "name": "FlowHub API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "={{ $env.TG_OWNER_CHAT }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $('Цифры за вчера').item.json.caption_html }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "e6d8ba6c-ff6f-5c5a-bd91-5c9f75ab9fd5",
+      "name": "Руководителю в Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        740,
+        380
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "cred-telegram",
+          "name": "Telegram-бот"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Каждый день в 09:00": {
+      "main": [
+        [
+          {
+            "node": "Цифры за вчера",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запуск с пульта": {
+      "main": [
+        [
+          {
+            "node": "Цифры за вчера",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Цифры за вчера": {
+      "main": [
+        [
+          {
+            "node": "График за неделю",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "График за неделю": {
+      "main": [
+        [
+          {
+            "node": "Руководителю в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "flowhubKey": "daily-report"
+  },
+  "tags": [
+    {
+      "name": "FlowHub"
+    },
+    {
+      "name": "отчёты"
+    }
+  ]
+}
